@@ -1,0 +1,40 @@
+# ============================================================================
+# NETVERSE3D - GITHUB CODEOWNERS (6 FULL-STACK MODULES)
+# Tự động gắn đúng chủ sở hữu Module vào Review khi có Pull Request.
+# ============================================================================
+
+# Mặc định Nhóm trưởng giám sát tổng thể
+*                                                           @PhaPhePha
+
+# Hợp đồng dữ liệu chung & Hạ tầng cốt lõi
+/packages/contracts/                                        @PhaPhePha
+/docker-compose.yml                                         @PhaPhePha @nguyenkhai-hub
+/infra/                                                     @PhaPhePha @nguyenkhai-hub
+/.github/                                                   @PhaPhePha @nguyenkhai-hub
+
+# Module 1: Nguyễn Hoàng Pha (@PhaPhePha) - Game Service (Go) & Realtime Chat
+/services/game-go/                                          @PhaPhePha
+/apps/web-client/src/modules/mod1-multiplayer-chat/         @PhaPhePha
+
+# Module 2: Lê Hoàng Anh (@HOANGANH0711) - 3D World & Café World Builder Full-Stack
+/services/business-nest/src/modules/builder-asset/          @HOANGANH0711 @PhaPhePha
+/apps/web-client/src/modules/mod2-world3d-builder/          @HOANGANH0711 @PhaPhePha
+
+# Module 3: Lê Lý Phúc An (@LeLyPhucAn) - Café Business, Social & Virtual PC / PWA
+/services/business-nest/src/modules/cafe-social-package/    @LeLyPhucAn @PhaPhePha
+/apps/web-client/src/modules/mod3-cafe-social-virtualpc/    @LeLyPhucAn @PhaPhePha
+
+# Module 4: Nguyễn Quốc Huy (@fafnong) - Auth/RBAC & Admin Moderation Full-Stack
+/services/business-nest/src/modules/auth-user/              @fafnong @PhaPhePha
+/services/admin-nest/                                       @fafnong @nguyenkhai-hub @PhaPhePha
+/apps/web-client/src/modules/mod4-auth-admin/               @fafnong @PhaPhePha
+
+# Module 5: Tô Nguyễn Khải (@nguyenkhai-hub) - PayOS Payment, Entitlement & Ops
+/services/payment-nest/                                     @nguyenkhai-hub @PhaPhePha
+/apps/web-client/src/modules/mod5-payment-ops/              @nguyenkhai-hub @PhaPhePha
+
+# Module 6: Phan Gia Huy (@GiaHuy1007) - Vietnamese AI/TTS, Stress Test & Docs
+/services/ai-python/                                        @GiaHuy1007 @PhaPhePha
+/apps/web-client/src/modules/mod6-ai-assistant/             @GiaHuy1007 @PhaPhePha
+/tools/stress-test/                                         @GiaHuy1007 @PhaPhePha
+/docs/                                                      @GiaHuy1007 @PhaPhePha

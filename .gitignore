@@ -1,0 +1,43 @@
+# Dependencies
+node_modules/
+.pnp
+.pnp.js
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+vendor/
+
+# Build outputs
+dist/
+build/
+out/
+*.exe
+*.dll
+*.so
+*.dylib
+coverage/
+
+# Environment & Secrets (NEVER commit real keys / PayOS secrets)
+.env
+.env.local
+.env.*.local
+
+# Local data & Docker volumes
+.docker-data/
+minio-data/
+postgres-data/
+*.sqlite
+*.db
+
+# Logs & OS / IDE files
+logs/
+*.log
+npm-debug.log*
+pnpm-debug.log*
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/*
+!.vscode/extensions.json
+!.vscode/settings.json

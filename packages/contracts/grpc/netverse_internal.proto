@@ -1,0 +1,36 @@
+syntax = "proto3";
+
+package netverse.internal.v1;
+
+option go_package = "github.com/PhaPhePha/Netverse3D/services/game-go/internal/pb;pb";
+
+// Giao tiếp nội bộ tốc độ cao giữa Game Service (Go) và Business/Payment Service
+// Đáp ứng tiêu chí đề cương: "gRPC is proposed for internal service communication where appropriate"
+service InternalRoomBridge {
+  // Game Service gọi để lấy mặt bằng ghế đã publish của 1 tiệm Net khi mở phòng
+  rpc GetPublishedLayout (GetPublishedLayoutRequest) returns (GetPublishedLayoutResponse);
+
+  // Game Service gọi để xác minh người chơi còn hạn gói thuê máy ảo (Entitlement) trước khi mở Virtual PC
+  rpc VerifyVirtualPcEntitlement (VerifyEntitlementRequest) returns (VerifyEntitlementResponse);
+}
+
+message GetPublishedLayoutRequest {
+  string cafe_id = 1;
+}
+
+message GetPublishedLayoutResponse {
+  string cafe_id = 1;
+  int32 max_capacity = 2;
+  string layout_json = 3; // Tuân thủ layout.schema.json v1
+}
+
+message VerifyEntitlementRequest {
+  string user_id = 1;
+  string cafe_id = 2;
+}
+
+message VerifyEntitlementResponse {
+  bool authorized = 1;
+  string expires_at_iso = 2;
+  string denial_reason = 3;
+}

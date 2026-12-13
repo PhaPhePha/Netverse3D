@@ -1,0 +1,24 @@
+{
+  "name": "netverse3d-monorepo",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Netverse3D – Nền tảng tiệm Net 3D đa người chơi tích hợp xây dựng tiệm ảo, AI tiếng Việt và thanh toán PayOS",
+  "workspaces": [
+    "apps/web-client",
+    "services/business-nest",
+    "services/payment-nest",
+    "services/admin-nest"
+  ],
+  "scripts": {
+    "dev:web": "npm --workspace @netverse3d/web-client run dev",
+    "dev:business": "npm --workspace @netverse3d/business-service run start:dev",
+    "dev:payment": "npm --workspace @netverse3d/payment-service run start:dev",
+    "dev:admin": "npm --workspace @netverse3d/admin-service run start:dev",
+    "build:all-ts": "npm --workspaces run build",
+    "infra:up": "docker compose up -d",
+    "infra:down": "docker compose down"
+  },
+  "engines": {
+    "node": ">=20.0.0"
+  }
+}

@@ -1,0 +1,46 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://netverse3d.local/schemas/cafe-layout.v1.json",
+  "title": "Netverse3D Cafe Grid Layout v1",
+  "description": "Chuẩn mặt bằng tiệm Net theo lưới ô vuông 1m x 1m dùng chung giữa 3D World Builder (Hoàng Anh), Business Validator và Game Service (Hoàng Pha).",
+  "type": "object",
+  "required": ["schemaVersion", "gridWidth", "gridDepth", "spawnPoint", "objects"],
+  "properties": {
+    "schemaVersion": { "type": "integer", "const": 1 },
+    "gridWidth": { "type": "integer", "minimum": 8, "maximum": 40 },
+    "gridDepth": { "type": "integer", "minimum": 8, "maximum": 40 },
+    "spawnPoint": {
+      "type": "object",
+      "required": ["gridX", "gridZ"],
+      "properties": {
+        "gridX": { "type": "integer", "minimum": 0 },
+        "gridZ": { "type": "integer", "minimum": 0 }
+      }
+    },
+    "objects": {
+      "type": "array",
+      "maxItems": 250,
+      "items": {
+        "type": "object",
+        "required": ["instanceId", "assetKey", "category", "gridX", "gridZ", "rotationDeg", "footprintW", "footprintD"],
+        "properties": {
+          "instanceId": { "type": "string", "minLength": 1 },
+          "assetKey": { "type": "string", "minLength": 1 },
+          "category": {
+            "type": "string",
+            "enum": ["PC_STATION", "FURNITURE", "COUNTER", "FOOD_DRINK", "DECOR"]
+          },
+          "seatId": {
+            "type": "string",
+            "description": "Bắt buộc có và là duy nhất nếu category == PC_STATION để Game Service khóa ghế"
+          },
+          "gridX": { "type": "integer", "minimum": 0 },
+          "gridZ": { "type": "integer", "minimum": 0 },
+          "rotationDeg": { "type": "integer", "enum": [0, 90, 180, 270] },
+          "footprintW": { "type": "integer", "minimum": 1, "maximum": 6 },
+          "footprintD": { "type": "integer", "minimum": 1, "maximum": 6 }
+        }
+      }
+    }
+  }
+}

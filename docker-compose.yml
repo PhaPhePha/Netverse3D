@@ -1,0 +1,199 @@
+name: netverse3d
+
+# ============================================================================
+# NETVERSE3D - DOCKER COMPOSE INFRASTRUCTURE (RAM-OPTIMIZED < 1.5GB)
+# - Chạy hạ tầng nền hàng ngày khi dev:   docker compose up -d
+# - Chạy full cả 5 backend containers:    docker compose --profile services up -d --build
+# ============================================================================
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: netverse-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-netverse3d}
+      POSTGRES_USER: ${POSTGRES_USER:-netverse}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-netverse_dev_pass}
+    ports:
+      - "${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./infra/postgres/init-schemas.sql:/docker-entrypoint-initdb.d/01-init-schemas.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-netverse} -d ${POSTGRES_DB:-netverse3d}"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  redis:
+    image: redis:7-alpine
+    container_name: netverse-redis
+    restart: unless-stopped
+    command: ["redis-server", "--appendonly", "yes", "--maxmemory", "256mb", "--maxmemory-policy", "noeviction"]
+    ports:
+      - "${REDIS_PORT:-6379}:6379"
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  # Redpanda: Tương thích 100% chuẩn Apache Kafka API nhưng không tốn RAM cho JVM/Zookeeper
+  redpanda:
+    image: docker.redpanda.com/redpandadata/redpanda:v24.2.8
+    container_name: netverse-kafka
+    restart: unless-stopped
+    command:
+      - redpanda
+      - start
+      - --kafka-addr internal://0.0.0.0:9092,external://0.0.0.0:19092
+      - --advertise-kafka-addr internal://redpanda:9092,external://localhost:19092
+      - --smp 1
+      - --memory 512M
+      - --mode dev-container
+      - --default-log-level=warn
+    ports:
+      - "19092:19092"
+    volumes:
+      - redpanda_data:/var/lib/redpanda/data
+    healthcheck:
+      test: ["CMD-SHELL", "rpk cluster health | grep -E 'Healthy:.+true' || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  minio:
+    image: minio/minio:latest
+    container_name: netverse-minio
+    restart: unless-stopped
+    command: server /data --console-address ":9001"
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ACCESS_KEY:-netverse_minio}
+      MINIO_ROOT_PASSWORD: ${MINIO_SECRET_KEY:-netverse_minio_pass}
+    ports:
+      - "${MINIO_PORT:-9000}:9000"
+      - "${MINIO_CONSOLE_PORT:-9001}:9001"
+    volumes:
+      - minio_data:/data
+
+  minio-init:
+    image: minio/mc:latest
+    container_name: netverse-minio-init
+    depends_on:
+      - minio
+    entrypoint: >
+      /bin/sh -c "
+      sleep 3;
+      mc alias set local http://minio:9000 $${MINIO_ACCESS_KEY:-netverse_minio} $${MINIO_SECRET_KEY:-netverse_minio_pass};
+      mc mb --ignore-existing local/$${MINIO_BUCKET_ASSETS:-netverse-assets};
+      mc mb --ignore-existing local/$${MINIO_BUCKET_TTS:-netverse-tts-audio};
+      mc anonymous set download local/$${MINIO_BUCKET_ASSETS:-netverse-assets};
+      echo 'MinIO buckets initialized successfully.';
+      exit 0;
+      "
+
+  api-gateway:
+    image: nginx:1.27-alpine
+    container_name: netverse-gateway
+    restart: unless-stopped
+    ports:
+      - "${GATEWAY_PORT:-8080}:8080"
+    volumes:
+      - ./infra/gateway/nginx.conf:/etc/nginx/nginx.conf:ro
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+
+  # ==================== 5 DEPLOYABLE BACKEND SERVICES (Profile: services) ====================
+  game-service:
+    profiles: ["services"]
+    build:
+      context: ./services/game-go
+    container_name: netverse-game-go
+    environment:
+      PORT: 4000
+      JWT_SECRET: ${JWT_SECRET:-change-me-in-local-env-netverse3d-hs256-secret-key}
+      REDIS_URL: redis://redis:6379/0
+      BUSINESS_GRPC_ADDR: business-service:50051
+    ports:
+      - "4000:4000"
+    depends_on:
+      redis:
+        condition: service_healthy
+
+  business-service:
+    profiles: ["services"]
+    build:
+      context: ./services/business-nest
+    container_name: netverse-business-nest
+    environment:
+      PORT: 4001
+      JWT_SECRET: ${JWT_SECRET:-change-me-in-local-env-netverse3d-hs256-secret-key}
+      DATABASE_URL: postgresql://${POSTGRES_USER:-netverse}:${POSTGRES_PASSWORD:-netverse_dev_pass}@postgres:5432/${POSTGRES_DB:-netverse3d}?schema=business
+      REDIS_URL: redis://redis:6379/0
+      KAFKA_BROKERS: redpanda:9092
+      MINIO_ENDPOINT: minio
+      MINIO_PORT: 9000
+    ports:
+      - "4001:4001"
+      - "50051:50051"
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  payment-service:
+    profiles: ["services"]
+    build:
+      context: ./services/payment-nest
+    container_name: netverse-payment-nest
+    environment:
+      PORT: 4002
+      JWT_SECRET: ${JWT_SECRET:-change-me-in-local-env-netverse3d-hs256-secret-key}
+      DATABASE_URL: postgresql://${POSTGRES_USER:-netverse}:${POSTGRES_PASSWORD:-netverse_dev_pass}@postgres:5432/${POSTGRES_DB:-netverse3d}?schema=payment
+      KAFKA_BROKERS: redpanda:9092
+    ports:
+      - "4002:4002"
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  admin-service:
+    profiles: ["services"]
+    build:
+      context: ./services/admin-nest
+    container_name: netverse-admin-nest
+    environment:
+      PORT: 4003
+      JWT_SECRET: ${JWT_SECRET:-change-me-in-local-env-netverse3d-hs256-secret-key}
+      DATABASE_URL: postgresql://${POSTGRES_USER:-netverse}:${POSTGRES_PASSWORD:-netverse_dev_pass}@postgres:5432/${POSTGRES_DB:-netverse3d}?schema=admin
+      KAFKA_BROKERS: redpanda:9092
+    ports:
+      - "4003:4003"
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  ai-service:
+    profiles: ["services"]
+    build:
+      context: ./services/ai-python
+    container_name: netverse-ai-python
+    environment:
+      PORT: 4004
+      JWT_SECRET: ${JWT_SECRET:-change-me-in-local-env-netverse3d-hs256-secret-key}
+      REDIS_URL: redis://redis:6379/0
+      MINIO_ENDPOINT: minio:9000
+      OLLAMA_BASE_URL: ${OLLAMA_BASE_URL:-http://host.docker.internal:11434}
+    ports:
+      - "4004:4004"
+    depends_on:
+      redis:
+        condition: service_healthy
+
+volumes:
+  postgres_data:
+  redis_data:
+  redpanda_data:
+  minio_data:

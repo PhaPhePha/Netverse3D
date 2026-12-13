@@ -1,0 +1,18 @@
+{
+  "schemaVersion": 1,
+  "gridWidth": 20,
+  "gridDepth": 15,
+  "spawnPoint": { "gridX": 10, "gridZ": 13 },
+  "objects": [
+    { "instanceId": "counter-01", "assetKey": "cashier_counter_v1", "category": "COUNTER", "gridX": 2, "gridZ": 12, "rotationDeg": 0, "footprintW": 3, "footprintD": 1 },
+    { "instanceId": "fridge-01", "assetKey": "drink_fridge_v1", "category": "FOOD_DRINK", "gridX": 6, "gridZ": 12, "rotationDeg": 0, "footprintW": 1, "footprintD": 1 },
+    { "instanceId": "pc-01", "assetKey": "gaming_pc_desk_v1", "category": "PC_STATION", "seatId": "seat-01", "gridX": 3, "gridZ": 3, "rotationDeg": 0, "footprintW": 2, "footprintD": 2 },
+    { "instanceId": "pc-02", "assetKey": "gaming_pc_desk_v1", "category": "PC_STATION", "seatId": "seat-02", "gridX": 6, "gridZ": 3, "rotationDeg": 0, "footprintW": 2, "footprintD": 2 },
+    { "instanceId": "pc-03", "assetKey": "gaming_pc_desk_v1", "category": "PC_STATION", "seatId": "seat-03", "gridX": 9, "gridZ": 3, "rotationDeg": 0, "footprintW": 2, "footprintD": 2 },
+    { "instanceId": "pc-04", "assetKey": "gaming_pc_desk_v1", "category": "PC_STATION", "seatId": "seat-04", "gridX": 12, "gridZ": 3, "rotationDeg": 0, "footprintW": 2, "footprintD": 2 },
+    { "instanceId": "pc-05", "assetKey": "gaming_pc_desk_v1", "category": "PC_STATION", "seatId": "seat-05", "gridX": 3, "gridZ": 7, "rotationDeg": 180, "footprintW": 2, "footprintD": 2 },
+    { "instanceId": "pc-06", "assetKey": "gaming_pc_desk_v1", "category": "PC_STATION", "seatId": "seat-06", "gridX": 6, "gridZ": 7, "rotationDeg": 180, "footprintW": 2, "footprintD": 2 },
+    { "instanceId": "pc-07", "assetKey": "gaming_pc_desk_v1", "category": "PC_STATION", "seatId": "seat-07", "gridX": 9, "gridZ": 7, "rotationDeg": 180, "footprintW": 2, "footprintD": 2 },
+    { "instanceId": "pc-08", "assetKey": "gaming_pc_desk_v1", "category": "PC_STATION", "seatId": "seat-08", "gridX": 12, "gridZ": 7, "rotationDeg": 180, "footprintW": 2, "footprintD": 2 }
+  ]
+}
