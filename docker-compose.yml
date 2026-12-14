@@ -84,13 +84,20 @@ services:
     container_name: netverse-minio-init
     depends_on:
       - minio
+    environment:
+      MINIO_ACCESS_KEY: ${MINIO_ACCESS_KEY:-netverse_minio}
+      MINIO_SECRET_KEY: ${MINIO_SECRET_KEY:-netverse_minio_pass}
+      MINIO_BUCKET_ASSETS: ${MINIO_BUCKET_ASSETS:-netverse-assets}
+      MINIO_BUCKET_TTS: ${MINIO_BUCKET_TTS:-netverse-tts-audio}
     entrypoint: >
       /bin/sh -c "
-      sleep 3;
-      mc alias set local http://minio:9000 $${MINIO_ACCESS_KEY:-netverse_minio} $${MINIO_SECRET_KEY:-netverse_minio_pass};
-      mc mb --ignore-existing local/$${MINIO_BUCKET_ASSETS:-netverse-assets};
-      mc mb --ignore-existing local/$${MINIO_BUCKET_TTS:-netverse-tts-audio};
-      mc anonymous set download local/$${MINIO_BUCKET_ASSETS:-netverse-assets};
+      until mc alias set local http://minio:9000 \"$${MINIO_ACCESS_KEY}\" \"$${MINIO_SECRET_KEY}\"; do
+        echo 'Waiting for MinIO...';
+        sleep 2;
+      done;
+      mc mb --ignore-existing local/\"$${MINIO_BUCKET_ASSETS}\";
+      mc mb --ignore-existing local/\"$${MINIO_BUCKET_TTS}\";
+      mc anonymous set download local/\"$${MINIO_BUCKET_ASSETS}\";
       echo 'MinIO buckets initialized successfully.';
       exit 0;
       "
@@ -188,6 +195,8 @@ services:
       OLLAMA_BASE_URL: ${OLLAMA_BASE_URL:-http://host.docker.internal:11434}
     ports:
       - "4004:4004"
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
     depends_on:
       redis:
         condition: service_healthy
