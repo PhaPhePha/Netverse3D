@@ -51,8 +51,9 @@ cp .env.example .env
 # 2. Khởi chạy cụm hạ tầng nền (Postgres tự tạo sẵn 3 schemas: business, payment, admin; MinIO tự tạo buckets)
 docker compose up -d
 
-# 3. Cài đặt dependencies cho toàn bộ TypeScript workspaces (Web + 3 NestJS services)
-npm install
+# 3. Cài đặt dependencies cô lập cho từng app/service TypeScript (tránh xung đột hoisting Vite/Three.js & NestJS)
+npm run install:all-ts
+# (Hoặc chỉ cài riêng phần mình làm, ví dụ Frontend: `npm run install:web`)
 
 # 4. Chạy thử Frontend & các Services đang phát triển
 npm run dev:web
