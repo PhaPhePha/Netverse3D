@@ -2,13 +2,54 @@
  * MODULE 2 (3D World & Café World Builder): Lê Hoàng Anh - 052206016037
  * Phụ trách: Cảnh Three.js/R3F, InstancedMesh bàn ghế/PC, Avatar LOD (≥ 30 FPS @ 100 người) & 3D Grid Builder.
  */
+import { OrbitControls } from '@react-three/drei';
+import { Canvas } from '@react-three/fiber';
+import defaultLayout from '../../../../../packages/contracts/layout/default-cafe-layout.json';
+
+const {gridWidth, gridDepth} = defaultLayout;
+const stations = defaultLayout.objects.filter(
+  (object) => object.category === 'PC_STATION',
+);
 export function CafeWorld3DCanvas() {
   return (
-    <section style={{ minHeight: 460, padding: 16, background: '#0E1726', border: '1px solid #243B5E', borderRadius: 8 }}>
-      <h3>Không gian Tiệm Net 3D & Café World Builder (Mod 2)</h3>
-      <p style={{ fontSize: 13, opacity: 0.8 }}>
-        Chủ sở hữu: Lê Hoàng Anh — Khung Canvas React Three Fiber + InstancedMesh + Grid Raycasting.
-      </p>
+    <section style = {{ minWidth: 0}}>
+      <h3> Không gian tiệm Net 3D</h3>
+
+      <div style = {{height: 480, width: '100%'}}>
+        <Canvas camera = {{ position: [22,18,24], fov: 45}}>
+          <color attach = "background" args = {['#182230']} />
+          <ambientLight intensity = {0.4}/>
+          <directionalLight position = {[3,5,2]} intensity = {2} />
+
+          <mesh position ={[gridWidth /2, -0.05, gridDepth /2]}>
+            <boxGeometry args = {[gridWidth, 0.1, gridDepth]} />
+            <meshStandardMaterial color = "#607080" />
+          </mesh>
+
+          {stations.map((station) => {
+            const {gridX, gridZ, footprintW, footprintD, rotationDeg} = station;
+            const swapsAxes = rotationDeg === 90 || rotationDeg ===270;
+            
+
+          const gridWidth = swapsAxes ? footprintD: footprintW;
+          const gridDepth = swapsAxes ? footprintW: footprintD;
+
+          return(
+            <mesh
+              key={station.instanceId}
+              position={[gridX + gridWidth /2, 0.5, gridZ + gridDepth /2]}
+              rotation={[0, rotationDeg * Math.PI / 180, 0]}
+              >
+                <boxGeometry args ={[footprintW,1,footprintD]} />
+                <meshStandardMaterial color = "#55c2ff" />
+              </mesh>
+          );
+          })}
+
+          <OrbitControls target={[gridWidth /2, 0, gridDepth /2]} enableDamping />
+        </Canvas>
+      </div>
     </section>
+    
   );
 }
