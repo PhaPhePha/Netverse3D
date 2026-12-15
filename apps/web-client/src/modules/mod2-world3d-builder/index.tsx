@@ -2,7 +2,8 @@
  * MODULE 2 (3D World & Café World Builder): Lê Hoàng Anh - 052206016037
  * Phụ trách: Cảnh Three.js/R3F, InstancedMesh bàn ghế/PC, Avatar LOD (≥ 30 FPS @ 100 người) & 3D Grid Builder.
  */
-import { OrbitControls } from '@react-three/drei';
+import {Suspense, useEffect, useState} from 'react';
+import {OrbitControls, useGLTF} from '@react-three/drei';
 import { Canvas } from '@react-three/fiber';
 import defaultLayout from '../../../../../packages/contracts/layout/default-cafe-layout.json';
 
@@ -10,11 +11,35 @@ const {gridWidth, gridDepth} = defaultLayout;
 const stations = defaultLayout.objects.filter(
   (object) => object.category === 'PC_STATION',
 );
+function LocalAvatar({url}: {url: string}){
+  const{ scene} = useGLTF(url);
+
+  return<primitive object={scene} position={[7,0,5.5]} scale={0.36}/>;
+}
 export function CafeWorld3DCanvas() {
+  const [avatarUrl, setAvatarUrl] = useState<string | null>(null);
+  useEffect(() =>{
+    if(!avatarUrl) return;
+
+    return () => {
+      useGLTF.clear(avatarUrl);
+      URL.revokeObjectURL(avatarUrl);
+    };
+
+  },[avatarUrl]);
   return (
     <section style = {{ minWidth: 0}}>
       <h3> Không gian tiệm Net 3D</h3>
-
+      <label>
+        Chọn avatar GLB
+        <input
+        type = "file"
+        accept = ".glb"
+        onChange={(event) =>{
+          const file = event.currentTarget.files?.[0];
+          if(file) setAvatarUrl(URL.createObjectURL(file));
+        }}/>
+      </label>
       <div style = {{height: 480, width: '100%'}}>
         <Canvas camera = {{ position: [22,18,24], fov: 45}}>
           <color attach = "background" args = {['#182230']} />
@@ -45,7 +70,11 @@ export function CafeWorld3DCanvas() {
               </mesh>
           );
           })}
-
+          {avatarUrl && (
+            <Suspense fallback = {null}>
+              <LocalAvatar url = {avatarUrl} />
+            </Suspense>
+          )}
           <OrbitControls target={[gridWidth /2, 0, gridDepth /2]} enableDamping />
         </Canvas>
       </div>
