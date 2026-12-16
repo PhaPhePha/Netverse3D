@@ -2,15 +2,34 @@
  * MODULE 2 (3D World & Café World Builder): Lê Hoàng Anh - 052206016037
  * Phụ trách: Cảnh Three.js/R3F, InstancedMesh bàn ghế/PC, Avatar LOD (≥ 30 FPS @ 100 người) & 3D Grid Builder.
  */
-import {Suspense, useEffect, useState} from 'react';
-import {OrbitControls, useGLTF} from '@react-three/drei';
+import {Component,Suspense, useEffect, useState} from 'react';
+import type {ReactNode} from 'react';
+import {Html, OrbitControls, useGLTF} from '@react-three/drei';
 import { Canvas } from '@react-three/fiber';
 import defaultLayout from '../../../../../packages/contracts/layout/default-cafe-layout.json';
 
+const MINIO_AVATAR_URL = 'http://localhost:9000/netverse-assets/kan-12/avatar/avatar-benchmark-static-01.glb';
 const {gridWidth, gridDepth} = defaultLayout;
 const stations = defaultLayout.objects.filter(
   (object) => object.category === 'PC_STATION',
 );
+class AvatarErrorBoundary extends Component<
+  { children: ReactNode},
+  {hasError: boolean}
+>{
+  state = {hasError: false};
+  static getDerivedStateFromError(){
+    return {hasError: true};
+  }
+
+  render(){
+    if(this.state.hasError){
+      return <Html center> Không tỉa được avatar. Hãy kiểm tra URL hoặc MinIO</Html>
+    }
+
+    return this.props.children;
+  }
+}
 function LocalAvatar({url}: {url: string}){
   const{ scene} = useGLTF(url);
 
@@ -23,7 +42,9 @@ export function CafeWorld3DCanvas() {
 
     return () => {
       useGLTF.clear(avatarUrl);
+      if(avatarUrl.startsWith('blob:')){
       URL.revokeObjectURL(avatarUrl);
+      }
     };
 
   },[avatarUrl]);
@@ -39,6 +60,9 @@ export function CafeWorld3DCanvas() {
           const file = event.currentTarget.files?.[0];
           if(file) setAvatarUrl(URL.createObjectURL(file));
         }}/>
+        <button type = "button" onClick={() => setAvatarUrl(MINIO_AVATAR_URL)}>
+          Tai avatar tu MinIO
+        </button>
       </label>
       <div style = {{height: 480, width: '100%'}}>
         <Canvas camera = {{ position: [22,18,24], fov: 45}}>
@@ -71,9 +95,11 @@ export function CafeWorld3DCanvas() {
           );
           })}
           {avatarUrl && (
-            <Suspense fallback = {null}>
+            <AvatarErrorBoundary  key={avatarUrl}>
+            <Suspense fallback = {<Html center> Dang tai Avatar...</Html>}>
               <LocalAvatar url = {avatarUrl} />
             </Suspense>
+            </AvatarErrorBoundary>
           )}
           <OrbitControls target={[gridWidth /2, 0, gridDepth /2]} enableDamping />
         </Canvas>
