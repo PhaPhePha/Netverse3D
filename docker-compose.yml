@@ -65,8 +65,9 @@ services:
       timeout: 5s
       retries: 10
 
+  # Dùng bản cộng đồng pgsty/minio & pgsty/mc (tương thích 100% MinIO) vì MinIO đã gỡ image public khỏi Docker Hub/Quay
   minio:
-    image: minio/minio:latest
+    image: pgsty/minio:latest
     container_name: netverse-minio
     restart: unless-stopped
     command: server /data --console-address ":9001"
@@ -80,7 +81,7 @@ services:
       - minio_data:/data
 
   minio-init:
-    image: minio/mc:latest
+    image: pgsty/mc:latest
     container_name: netverse-minio-init
     depends_on:
       - minio
