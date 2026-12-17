@@ -2,11 +2,12 @@
  * MODULE 2 (3D World & Café World Builder): Lê Hoàng Anh - 052206016037
  * Phụ trách: Cảnh Three.js/R3F, InstancedMesh bàn ghế/PC, Avatar LOD (≥ 30 FPS @ 100 người) & 3D Grid Builder.
  */
-import {Component,Suspense, useEffect,useRef, useState} from 'react';
+import {Component,Suspense, useEffect,useRef, useState,useLayoutEffect, useMemo} from 'react';
 import type {ReactNode} from 'react';
 import {Html, OrbitControls, useGLTF} from '@react-three/drei';
 import { useFrame, Canvas } from '@react-three/fiber';
 import defaultLayout from '../../../../../packages/contracts/layout/default-cafe-layout.json';
+import { InstancedMesh, Matrix4, Mesh, Object3D } from 'three';
 
 const MINIO_AVATAR_URL = 'http://localhost:9000/netverse-assets/kan-12/avatar/avatar-benchmark-static-01.glb';
 const {gridWidth, gridDepth} = defaultLayout;
@@ -34,6 +35,69 @@ function LocalAvatar({url}: {url: string}){
   const{ scene} = useGLTF(url);
 
   return<primitive object={scene} position={[7,0,5.5]} scale={0.36}/>;
+}
+const AVATAR_POSITIONS: [number, number, number][] = [
+  [7,0,5.5],
+  [9,0,5.5],
+  [11,0,5.5],
+];
+function InstancedAvatar({url}:{url:string}){
+  const{ scene} = useGLTF(url);
+
+  const sourceMeshes = useMemo(() =>{
+    const meshes: Mesh[] = [];
+    scene.traverse((object) =>{
+      if(object instanceof Mesh) meshes.push(object);
+    });
+    return meshes;
+  }, [scene]);
+
+  return(
+    <group>
+      {sourceMeshes.map((mesh) =>(
+        <AvatarMeshInstance key = {mesh.uuid} sourceMesh = {mesh} />
+      ))}
+    </group>
+  );
+}
+function AvatarMeshInstance({sourceMesh}: {sourceMesh: Mesh}){
+  const instanceRef = useRef<InstancedMesh>(null);
+
+  useLayoutEffect(() => {
+    const instance = instanceRef.current;
+    if(!instance)return;
+
+    sourceMesh.updateWorldMatrix(true, false);
+
+    const placement = new Object3D();
+    const instanceMatrix = new Matrix4();
+
+    AVATAR_POSITIONS.forEach(([x,y,z], index) =>{
+      placement.position.set(x,y,z);
+      placement.scale.setScalar(0.36);
+      placement.updateMatrix();
+
+      instanceMatrix.multiplyMatrices(
+        placement.matrix,
+        sourceMesh.matrixWorld
+      );
+      instance.setMatrixAt(index, instanceMatrix);
+    });
+
+    instance.instanceMatrix.needsUpdate = true;
+    instance.computeBoundingSphere();
+  }, [sourceMesh]);
+
+  return(
+    <instancedMesh
+     ref = {instanceRef}
+     args = {[
+      sourceMesh.geometry,
+      sourceMesh.material,
+      AVATAR_POSITIONS.length,
+     ]}
+    />
+  );
 }
 type RenderStats = {
   fps: number;
@@ -130,7 +194,11 @@ export function CafeWorld3DCanvas() {
           {avatarUrl && (
             <AvatarErrorBoundary  key={avatarUrl}>
             <Suspense fallback = {<Html center> Dang tai Avatar...</Html>}>
-              <LocalAvatar url = {avatarUrl} />
+              {avatarUrl === MINIO_AVATAR_URL ?(
+                <InstancedAvatar url={avatarUrl} />
+              ): (
+                <LocalAvatar url={avatarUrl} />
+              )}
             </Suspense>
             </AvatarErrorBoundary>
           )}
