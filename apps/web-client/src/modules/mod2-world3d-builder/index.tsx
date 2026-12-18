@@ -36,13 +36,20 @@ function LocalAvatar({url}: {url: string}){
 
   return<primitive object={scene} position={[7,0,5.5]} scale={0.36}/>;
 }
-const AVATAR_POSITIONS: [number, number, number][] = [
-  [7,0,5.5],
-  [9,0,5.5],
-  [11,0,5.5],
-];
-function InstancedAvatar({url}:{url:string}){
+type AvatarPosition = [number, number, number];
+
+const AVATAR_COUNTS = [10,25,50,100] as const;
+
+function createAvatarPositions(count: number): AvatarPosition[]{
+  return Array.from({length: count}, (_, index) =>{
+    const column = index%10;
+    const row = Math.floor(index/10);
+    return [2+ column*1.55, 0, 9.4 + row*0.52];
+  });
+}
+function InstancedAvatar({url,count}: {url: string; count: number}){
   const{ scene} = useGLTF(url);
+  const positions = useMemo(() => createAvatarPositions(count), [count])
 
   const sourceMeshes = useMemo(() =>{
     const meshes: Mesh[] = [];
@@ -55,12 +62,22 @@ function InstancedAvatar({url}:{url:string}){
   return(
     <group>
       {sourceMeshes.map((mesh) =>(
-        <AvatarMeshInstance key = {mesh.uuid} sourceMesh = {mesh} />
+        <AvatarMeshInstance
+        key = {mesh.uuid}
+        sourceMesh = {mesh}
+        positions ={positions}
+         />
       ))}
     </group>
   );
 }
-function AvatarMeshInstance({sourceMesh}: {sourceMesh: Mesh}){
+function AvatarMeshInstance({
+  sourceMesh,
+   positions,
+}: {
+  sourceMesh: Mesh
+  positions: AvatarPosition[];
+}){
   const instanceRef = useRef<InstancedMesh>(null);
 
   useLayoutEffect(() => {
@@ -72,7 +89,7 @@ function AvatarMeshInstance({sourceMesh}: {sourceMesh: Mesh}){
     const placement = new Object3D();
     const instanceMatrix = new Matrix4();
 
-    AVATAR_POSITIONS.forEach(([x,y,z], index) =>{
+    positions.forEach(([x,y,z], index) =>{
       placement.position.set(x,y,z);
       placement.scale.setScalar(0.36);
       placement.updateMatrix();
@@ -83,10 +100,10 @@ function AvatarMeshInstance({sourceMesh}: {sourceMesh: Mesh}){
       );
       instance.setMatrixAt(index, instanceMatrix);
     });
-
+    instance.count = positions.length;
     instance.instanceMatrix.needsUpdate = true;
     instance.computeBoundingSphere();
-  }, [sourceMesh]);
+  }, [sourceMesh, positions]);
 
   return(
     <instancedMesh
@@ -94,7 +111,7 @@ function AvatarMeshInstance({sourceMesh}: {sourceMesh: Mesh}){
      args = {[
       sourceMesh.geometry,
       sourceMesh.material,
-      AVATAR_POSITIONS.length,
+      100,
      ]}
     />
   );
@@ -134,6 +151,7 @@ function PerformanceMonitor({onSample,}: {
 export function CafeWorld3DCanvas() {
   const [avatarUrl, setAvatarUrl] = useState<string | null>(null);
   const [renderStats, setrenderStats] = useState<RenderStats | null>(null);
+  const [avatarCount, setAvatarCount] = useState(10);
   useEffect(() =>{
     if(!avatarUrl) return;
 
@@ -161,6 +179,19 @@ export function CafeWorld3DCanvas() {
           Tai avatar tu MinIO
         </button>
       </label>
+      <div>
+        <span> So Avatar MinIO: </span>
+        {AVATAR_COUNTS.map((count) => (
+          <button
+            key ={count}
+            type = "button"
+            aria-pressed = {avatarCount === count}
+            onClick={() => setAvatarCount(count)}
+          >
+            {count}
+          </button>
+        ))}
+      </div>
       <div style = {{height: 480, width: '100%'}}>
         <Canvas camera = {{ position: [22,18,24], fov: 45}}>
           <color attach = "background" args = {['#182230']} />
@@ -195,7 +226,7 @@ export function CafeWorld3DCanvas() {
             <AvatarErrorBoundary  key={avatarUrl}>
             <Suspense fallback = {<Html center> Dang tai Avatar...</Html>}>
               {avatarUrl === MINIO_AVATAR_URL ?(
-                <InstancedAvatar url={avatarUrl} />
+                <InstancedAvatar url={avatarUrl} count={avatarCount} />
               ): (
                 <LocalAvatar url={avatarUrl} />
               )}
