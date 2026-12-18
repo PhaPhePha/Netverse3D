@@ -37,6 +37,7 @@ function LocalAvatar({url}: {url: string}){
   return<primitive object={scene} position={[7,0,5.5]} scale={0.36}/>;
 }
 type AvatarPosition = [number, number, number];
+type AvatarRenderMode = 'mesh' | 'instanced';
 
 const AVATAR_COUNTS = [10,25,50,100] as const;
 
@@ -46,6 +47,25 @@ function createAvatarPositions(count: number): AvatarPosition[]{
     const row = Math.floor(index/10);
     return [2+ column*1.55, 0, 9.4 + row*0.52];
   });
+}
+function MeshAvatar({url,count}:{url:string; count:number}){
+  const{scene} = useGLTF(url);
+  const positions = useMemo(() => createAvatarPositions(count), [count]);
+
+  const avatars = useMemo(
+    () => positions.map(() => scene.clone(true)),
+    [scene, positions],
+  );
+
+  return(
+    <group dispose={null}>
+      {avatars.map((avatar, index) =>(
+        <group key={avatar.uuid} position={positions[index]} scale={0.36}>
+          <primitive object={avatar} />
+          </group>
+      ))}
+    </group>
+  );
 }
 function InstancedAvatar({url,count}: {url: string; count: number}){
   const{ scene} = useGLTF(url);
@@ -141,17 +161,16 @@ function PerformanceMonitor({onSample,}: {
       drawCalls: calls,
       triangles,
     });
-
     window.seconds = 0;
     window.frames = 0;
   });
   return null;
-
 }
 export function CafeWorld3DCanvas() {
   const [avatarUrl, setAvatarUrl] = useState<string | null>(null);
   const [renderStats, setrenderStats] = useState<RenderStats | null>(null);
   const [avatarCount, setAvatarCount] = useState(10);
+  const [avatarRenderMode, setAvatarRenderMode] = useState<AvatarRenderMode>('instanced')
   useEffect(() =>{
     if(!avatarUrl) return;
 
@@ -192,6 +211,23 @@ export function CafeWorld3DCanvas() {
           </button>
         ))}
       </div>
+      <div>
+        <span> Che do avatar MinIO</span>
+        <button
+        type="button"
+        aria-pressed={avatarRenderMode==='mesh'}
+        onClick={() => setAvatarRenderMode('mesh')}
+        >
+          Mesh
+        </button>
+        <button
+        type = "button"
+        aria-pressed = {avatarRenderMode === 'instanced'}
+        onClick={() => setAvatarRenderMode('instanced')}
+        >
+          InstancedMesh
+        </button>
+      </div>
       <div style = {{height: 480, width: '100%'}}>
         <Canvas camera = {{ position: [22,18,24], fov: 45}}>
           <color attach = "background" args = {['#182230']} />
@@ -225,10 +261,14 @@ export function CafeWorld3DCanvas() {
           {avatarUrl && (
             <AvatarErrorBoundary  key={avatarUrl}>
             <Suspense fallback = {<Html center> Dang tai Avatar...</Html>}>
-              {avatarUrl === MINIO_AVATAR_URL ?(
-                <InstancedAvatar url={avatarUrl} count={avatarCount} />
-              ): (
-                <LocalAvatar url={avatarUrl} />
+              {avatarUrl === MINIO_AVATAR_URL ? (
+                avatarRenderMode === 'mesh' ? (
+                  <MeshAvatar url={avatarUrl} count={avatarCount} />
+                ): (
+                  <InstancedAvatar url={avatarUrl} count={avatarCount} />
+                  )
+                ) : (
+                  <LocalAvatar url={avatarUrl} />
               )}
             </Suspense>
             </AvatarErrorBoundary>
