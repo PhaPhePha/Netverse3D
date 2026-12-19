@@ -5,8 +5,54 @@ on:
     branches: [main, develop]
   push:
     branches: [main, develop]
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
+  # --------------------------------------------------------------------------
+  # 1. Infra, Gateway, Contracts & Secret Leak Guard (Module 5 - To Nguyen Khai)
+  # --------------------------------------------------------------------------
+  infra-and-security:
+    name: Infra, Gateway & Secret Guard
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Guard against committed .env file
+        run: |
+          if [ -f ".env" ]; then
+            echo "::error::Do NOT commit .env file to Git! Use .env.example instead."
+            exit 1
+          fi
+          echo "OK: No .env file committed."
+
+      - name: Validate Docker Compose (default infra & services profile)
+        run: |
+          docker compose config --quiet
+          docker compose --profile services config --quiet
+          echo "OK: docker-compose.yml is valid for both default and services profiles."
+
+      - name: Validate Nginx API Gateway syntax (nginx -t)
+        run: |
+          docker run --rm \
+            --add-host host.docker.internal:127.0.0.1 \
+            -v "${{ github.workspace }}/infra/gateway/nginx.conf:/etc/nginx/nginx.conf:ro" \
+            nginx:1.27-alpine nginx -t
+
+      - name: Validate SQL init scripts & JSON contracts
+        run: |
+          test -s infra/postgres/init-schemas.sql
+          test -s infra/postgres/02-init-payment-schema.sql
+          python3 -m json.tool packages/contracts/layout/default-cafe-layout.json > /dev/null
+          python3 -m json.tool packages/contracts/layout/layout.schema.json > /dev/null
+          echo "OK: SQL init scripts and Layout JSON contracts validated."
+
+  # --------------------------------------------------------------------------
+  # 2. Game Service (Go) - Vet, Test & Build
+  # --------------------------------------------------------------------------
   go-game-service:
     name: Game Service (Go)
     runs-on: ubuntu-latest
@@ -18,9 +64,18 @@ jobs:
       - uses: actions/setup-go@v5
         with:
           go-version: '1.22'
-      - run: go vet ./...
-      - run: go build ./cmd/server
+          cache: true
+          cache-dependency-path: services/game-go/go.mod
+      - name: Lint (go vet)
+        run: go vet ./...
+      - name: Unit Tests (go test)
+        run: go test -v ./...
+      - name: Build binary
+        run: go build ./cmd/server
 
+  # --------------------------------------------------------------------------
+  # 3. AI & Vietnamese TTS Service (Python FastAPI) - Lint & Syntax Check
+  # --------------------------------------------------------------------------
   python-ai-service:
     name: AI & TTS Service (Python)
     runs-on: ubuntu-latest
@@ -32,15 +87,62 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - run: python -m py_compile app/main.py
+          cache: 'pip'
+          cache-dependency-path: services/ai-python/requirements.txt
+      - name: Install dependencies & Ruff linter
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt ruff
+      - name: Lint with Ruff
+        run: ruff check --select E,F --ignore E501 app
+      - name: Compile & Import Smoke Check
+        run: |
+          python -m compileall -q app
+          python -c "from app.main import app; assert app.title"
 
+  # --------------------------------------------------------------------------
+  # 4. TypeScript Workspaces (Web Client + 3 NestJS Services) - Lint, Typecheck, Build, Test
+  # --------------------------------------------------------------------------
   typescript-workspaces:
-    name: Web Client & NestJS Services (TS)
+    name: TS (${{ matrix.label }})
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - label: web-client
+            path: apps/web-client
+            run_lint: false
+            run_test: false
+          - label: business-nest
+            path: services/business-nest
+            run_lint: false
+            run_test: false
+          - label: payment-nest
+            path: services/payment-nest
+            run_lint: true
+            run_test: true
+          - label: admin-nest
+            path: services/admin-nest
+            run_lint: false
+            run_test: false
+    defaults:
+      run:
+        working-directory: ${{ matrix.path }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - run: npm run install:all-ts
-      - run: npm run build:all-ts
+      - name: Install dependencies
+        run: npm install --legacy-peer-deps
+      - name: TypeScript typecheck
+        run: npx tsc --noEmit
+      - name: ESLint check
+        if: ${{ matrix.run_lint }}
+        run: npm run lint
+      - name: Build
+        run: npm run build
+      - name: Unit Tests
+        if: ${{ matrix.run_test }}
+        run: npm test
