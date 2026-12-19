@@ -1,19 +1,12 @@
-import { Controller, Get, Module } from '@nestjs/common';
-
-/**
- * MODULE 4 (Phần Identity): Nguyễn Quốc Huy - 089205020847
- * Bảng DB sở hữu: business.users, business.roles, business.refresh_tokens
- * API: POST /auth/register, POST /auth/login, POST /auth/refresh, GET /users/me
- */
-@Controller('auth')
-export class AuthUserController {
-  @Get('status')
-  status() {
-    return { module: 'auth-user', owner: 'Nguyen Quoc Huy', status: 'ready' };
-  }
-}
+import { Module } from '@nestjs/common';
+import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
+import { RolesGuard } from '../../common/guards/roles.guard';
+import { AuthUserController } from './auth-user.controller';
+import { AuthUserService } from './auth-user.service';
 
 @Module({
   controllers: [AuthUserController],
+  providers: [AuthUserService, JwtAuthGuard, RolesGuard],
+  exports: [AuthUserService, JwtAuthGuard, RolesGuard],
 })
 export class AuthUserModule {}
