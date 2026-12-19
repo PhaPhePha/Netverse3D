@@ -1,21 +1,20 @@
+// Component Card dung chung gom cac phan Header, Title, Description, Content, Footer
 import type { HTMLAttributes } from 'react';
 import { cn } from '@/shared/lib/cn';
 
 export type CardVariant = 'default' | 'dashed' | 'elevated';
 
-export interface CardProps extends HTMLAttributes<HTMLDivElement> {
-  variant?: CardVariant;
-}
-
+// Variant dashed dung cho the ghe trong hoac khung dat cho 3D/AI
 const CARD_VARIANTS: Record<CardVariant, string> = {
   default: 'bg-bg-surface border border-border',
   dashed: 'bg-bg-base/60 border border-dashed border-border-strong',
   elevated: 'bg-bg-elevated border border-border',
 };
 
-/**
- * Thẻ nội dung dùng chung chuẩn Composable (hỗ trợ `dashed` cho ghế trống & khung đặt chỗ 3D/AI).
- */
+export interface CardProps extends HTMLAttributes<HTMLDivElement> {
+  variant?: CardVariant;
+}
+
 export function Card({ className, variant = 'default', ...props }: CardProps) {
   return (
     <div

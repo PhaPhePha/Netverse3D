@@ -1,3 +1,4 @@
+// Cau hinh Vite, Tailwind CSS v4, alias @ va proxy ket noi API Gateway / WebSocket
 import { fileURLToPath, URL } from 'node:url';
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
@@ -8,6 +9,7 @@ export default defineConfig({
   plugins: [
     react(),
     tailwindcss(),
+    // Cau hinh nen PWA manifest cho Desktop va Mobile
     VitePWA({
       registerType: 'autoUpdate',
       manifest: {
@@ -22,12 +24,14 @@ export default defineConfig({
     }),
   ],
   resolve: {
+    // Alias @ tro thang vao thu muc src de import gon hon
     alias: {
       '@': fileURLToPath(new URL('./src', import.meta.url)),
     },
   },
   server: {
     port: 5173,
+    // Chuyen tiep /api va /ws sang Nginx API Gateway cong 8080 khi chay dev
     proxy: {
       '/api': 'http://localhost:8080',
       '/ws': {

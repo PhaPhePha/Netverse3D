@@ -1,3 +1,4 @@
+// Component Input dung chung ho tro label, icon, ghi chu va bao loi form
 import { forwardRef, useId, type InputHTMLAttributes, type ReactNode } from 'react';
 import { cn } from '@/shared/lib/cn';
 
@@ -10,9 +11,6 @@ export interface InputProps extends InputHTMLAttributes<HTMLInputElement> {
   containerClassName?: string;
 }
 
-/**
- * Ô nhập liệu chuẩn hóa dùng chung cho form tìm kiếm, xác thực, quản lý tiệm và báo cáo.
- */
 export const Input = forwardRef<HTMLInputElement, InputProps>(
   (
     {
@@ -29,6 +27,7 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(
     },
     ref,
   ) => {
+    // Tu tao id duy nhat de gan label voi input khi nguoi dung khong truyen id
     const generatedId = useId();
     const inputId = id ?? generatedId;
 
@@ -69,6 +68,7 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(
           )}
         </div>
 
+        {/* Uu tien hien thong bao loi neu co, nguoc lai hien dong huong dan */}
         {error ? (
           <p role="alert" className="text-xs text-danger">
             {error}

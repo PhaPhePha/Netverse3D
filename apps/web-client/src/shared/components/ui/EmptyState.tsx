@@ -1,3 +1,4 @@
+// Component EmptyState hien thi trang thai trong hoac khung dat cho cua module
 import type { ReactNode } from 'react';
 import { cn } from '@/shared/lib/cn';
 
@@ -9,9 +10,6 @@ export interface EmptyStateProps {
   className?: string;
 }
 
-/**
- * Khung trạng thái trống (hoặc khung chờ đặt chỗ cho module khác) dùng chung cho 6 modules.
- */
 export function EmptyState({
   icon,
   title,

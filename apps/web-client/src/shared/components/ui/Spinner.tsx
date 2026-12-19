@@ -1,3 +1,4 @@
+// Component Spinner va Skeleton hien thi trang thai dang tai du lieu
 import type { HTMLAttributes } from 'react';
 import { Loader2 } from 'lucide-react';
 import { cn } from '@/shared/lib/cn';
@@ -16,9 +17,7 @@ const SPINNER_SIZES: Record<SpinnerSize, string> = {
   lg: 'h-7 w-7',
 };
 
-/**
- * Biểu tượng trạng thái đang tải dùng chung cho toàn ứng dụng.
- */
+// Bieu tuong xoay dang tai, co ho tro nhan van ban di kem
 export function Spinner({ size = 'md', label, className }: SpinnerProps) {
   return (
     <div
@@ -37,9 +36,7 @@ export function Spinner({ size = 'md', label, className }: SpinnerProps) {
 
 export type SkeletonProps = HTMLAttributes<HTMLDivElement>;
 
-/**
- * Khung xương giữ chỗ khi tải danh sách tiệm Net, lịch sử ngồi máy hoặc bảng hóa đơn.
- */
+// Khung giu cho dang nhip tho khi du lieu danh sach chua tai xong
 export function Skeleton({ className, ...props }: SkeletonProps) {
   return (
     <div

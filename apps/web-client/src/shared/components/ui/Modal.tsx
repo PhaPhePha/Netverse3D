@@ -1,4 +1,5 @@
-import { useEffect, type ReactNode } from 'react';
+// Component Modal/Overlay dung chung cho May tinh ao, QR PayOS va hop thoai xac nhan
+import { useEffect, useRef, type ReactNode } from 'react';
 import { X } from 'lucide-react';
 import { cn } from '@/shared/lib/cn';
 
@@ -24,9 +25,6 @@ const SIZE_CLASSES: Record<ModalSize, string> = {
   full: 'max-w-[95vw] h-[90dvh]',
 };
 
-/**
- * Cửa sổ Modal/Overlay dùng chung (Máy tính ảo 2D, QR PayOS, Xác nhận báo cáo...).
- */
 export function Modal({
   open,
   onClose,
@@ -38,12 +36,17 @@ export function Modal({
   className,
   children,
 }: ModalProps) {
+  // Luu ham onClose qua ref de khong phai gan lai su kien khi component cha re-render
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
+
+  // Khoa cuon nen trang va lang nghe phim Escape de dong hop thoai
   useEffect(() => {
     if (!open) return;
 
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
-        onClose();
+        onCloseRef.current();
       }
     };
 
@@ -55,7 +58,7 @@ export function Modal({
       document.body.style.overflow = previousOverflow;
       window.removeEventListener('keydown', handleKeyDown);
     };
-  }, [open, onClose]);
+  }, [open]);
 
   if (!open) return null;
 
@@ -67,6 +70,7 @@ export function Modal({
       aria-label={title ?? 'Hộp thoại'}
       onClick={closeOnBackdrop ? onClose : undefined}
     >
+      {/* Ngan su kien click lan ra backdrop lam dong modal ngoai y muon */}
       <div
         className={cn(
           'flex w-full flex-col overflow-hidden rounded-[16px] border border-border bg-bg-surface shadow-2xl max-h-[90dvh]',

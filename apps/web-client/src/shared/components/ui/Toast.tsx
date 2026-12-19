@@ -1,3 +1,4 @@
+// Component ToastViewport hien thi danh sach thong bao noi o goc man hinh
 import { AlertCircle, AlertTriangle, CheckCircle2, Info, X } from 'lucide-react';
 import { cn } from '@/shared/lib/cn';
 
@@ -16,6 +17,7 @@ export interface ToastViewportProps {
   className?: string;
 }
 
+// Icon va mau vien tuong ung theo tung muc do thong bao
 const TOAST_META: Record<
   ToastType,
   { icon: typeof Info; iconClass: string; borderClass: string }
@@ -42,9 +44,6 @@ const TOAST_META: Record<
   },
 };
 
-/**
- * Khung hiển thị danh sách thông báo nổi (Presentational — sẽ nối với `useUiStore` ở GĐ 4/5).
- */
 export function ToastViewport({ toasts, onDismiss, className }: ToastViewportProps) {
   if (toasts.length === 0) return null;
 

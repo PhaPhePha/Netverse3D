@@ -1,3 +1,4 @@
+// Component Button dung chung ho tro nhieu kieu, kich thuoc va trang thai loading
 import { forwardRef, type ButtonHTMLAttributes, type ReactNode } from 'react';
 import { Loader2 } from 'lucide-react';
 import { cn } from '@/shared/lib/cn';
@@ -13,6 +14,7 @@ export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   rightIcon?: ReactNode;
 }
 
+// Bang anh xa class theo tung kieu nut bam
 const VARIANT_CLASSES: Record<ButtonVariant, string> = {
   primary:
     'bg-accent text-text-primary border border-transparent hover:bg-accent-hover active:opacity-90',
@@ -20,11 +22,13 @@ const VARIANT_CLASSES: Record<ButtonVariant, string> = {
     'bg-bg-elevated text-text-primary border border-border hover:border-border-strong hover:bg-brand',
   outline:
     'bg-transparent text-text-primary border border-border hover:bg-bg-elevated hover:border-border-strong',
-  ghost: 'bg-transparent text-text-secondary border border-transparent hover:bg-bg-elevated hover:text-text-primary',
+  ghost:
+    'bg-transparent text-text-secondary border border-transparent hover:bg-bg-elevated hover:text-text-primary',
   danger:
     'bg-bg-elevated text-danger border border-danger/40 hover:bg-danger/10 hover:border-danger/70',
 };
 
+// Bang kich thuoc nut bam, dam bao vung cham de bam tren Mobile
 const SIZE_CLASSES: Record<ButtonSize, string> = {
   sm: 'h-9 px-3 text-xs gap-1.5 rounded-[8px]',
   md: 'h-10 px-4 text-sm gap-2 rounded-[10px]',
@@ -32,9 +36,6 @@ const SIZE_CLASSES: Record<ButtonSize, string> = {
   icon: 'h-10 w-10 p-0 rounded-[10px]',
 };
 
-/**
- * Nút bấm dùng chung cho cả 6 modules Netverse3D (Obsidian Indigo).
- */
 export const Button = forwardRef<HTMLButtonElement, ButtonProps>(
   (
     {
@@ -51,6 +52,7 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(
     },
     ref,
   ) => {
+    // Khoa nut khi dang tai du lieu de tranh bam lap nhieu lan
     const isDisabled = disabled || isLoading;
 
     return (

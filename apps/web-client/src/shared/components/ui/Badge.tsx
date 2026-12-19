@@ -1,3 +1,4 @@
+// Component Badge hien thi nhan trang thai ngan gon
 import type { HTMLAttributes } from 'react';
 import { cn } from '@/shared/lib/cn';
 
@@ -8,6 +9,7 @@ export interface BadgeProps extends HTMLAttributes<HTMLSpanElement> {
   dot?: boolean;
 }
 
+// Mau chu va cham tron trang thai cho tung loai nhan
 const BADGE_VARIANTS: Record<BadgeVariant, { text: string; dot: string }> = {
   neutral: { text: 'text-text-secondary', dot: 'bg-text-secondary' },
   accent: { text: 'text-accent', dot: 'bg-accent' },
@@ -17,9 +19,6 @@ const BADGE_VARIANTS: Record<BadgeVariant, { text: string; dot: string }> = {
   ai: { text: 'text-mod-ai', dot: 'bg-mod-ai' },
 };
 
-/**
- * Nhãn trạng thái tối giản phẳng (Obsidian Indigo), không dùng viền neon sặc sỡ.
- */
 export function Badge({
   className,
   variant = 'neutral',
