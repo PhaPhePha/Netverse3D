@@ -1,0 +1,85 @@
+@import "tailwindcss";
+
+/* ============================================================================
+ * NETVERSE3D DESIGN SYSTEM TOKENS — OBSIDIAN INDIGO (KAN-13 / MOD-3)
+ * Đồng bộ 100% với Figma "Netverse3D - Wireframe v1 (KAN-13)"
+ * Dùng chung cho cả 6 modules: mod1..mod6
+ * ============================================================================ */
+@theme {
+  /* Typography */
+  --font-sans: "Be Vietnam Pro", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+
+  /* Background & Surface Layers */
+  --color-bg-base: #0E0E11;
+  --color-bg-surface: #15151A;
+  --color-bg-elevated: #1D1D25;
+  --color-bg-overlay: #09090C;
+  --color-brand: #191A24;
+
+  /* Borders */
+  --color-border: #272733;
+  --color-border-strong: #353545;
+
+  /* Signature Accent (Periwinkle Indigo) */
+  --color-accent: #7B8CFF;
+  --color-accent-hover: #6B7DF7;
+  --color-brand-strong: #6366F1;
+
+  /* Semantic Status Colors */
+  --color-success: #34D399;
+  --color-warning: #FBBF24;
+  --color-danger: #F87171;
+  --color-mod-ai: #A78BFA;
+
+  /* Text Hierarchy */
+  --color-text-primary: #F4F4F6;
+  --color-text-secondary: #8E92A4;
+  --color-text-muted: #5F6375;
+
+  /* Border Radii */
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 14px;
+}
+
+@layer base {
+  html,
+  body {
+    margin: 0;
+    padding: 0;
+    background-color: var(--color-bg-base);
+    color: var(--color-text-primary);
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    color-scheme: dark;
+  }
+
+  * {
+    border-color: var(--color-border);
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--color-accent);
+    outline-offset: 2px;
+  }
+
+  /* Subtle Obsidian Scrollbar */
+  ::-webkit-scrollbar {
+    width: 6px;
+    height: 6px;
+  }
+
+  ::-webkit-scrollbar-track {
+    background: var(--color-bg-base);
+  }
+
+  ::-webkit-scrollbar-thumb {
+    background: var(--color-border);
+    border-radius: 999px;
+  }
+
+  ::-webkit-scrollbar-thumb:hover {
+    background: var(--color-border-strong);
+  }
+}
