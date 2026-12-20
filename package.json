@@ -13,13 +13,24 @@
     "dev:business": "npm --prefix services/business-nest run start:dev",
     "dev:payment": "npm --prefix services/payment-nest run start:dev",
     "dev:admin": "npm --prefix services/admin-nest run start:dev",
+    "lint:payment": "npm --prefix services/payment-nest run lint",
+    "test:payment": "npm --prefix services/payment-nest test",
+    "typecheck:web": "npm --prefix apps/web-client exec tsc -- --noEmit",
+    "typecheck:business": "npm --prefix services/business-nest exec tsc -- --noEmit",
+    "typecheck:payment": "npm --prefix services/payment-nest run typecheck",
+    "typecheck:admin": "npm --prefix services/admin-nest exec tsc -- --noEmit",
+    "typecheck:all-ts": "npm run typecheck:web && npm run typecheck:business && npm run typecheck:payment && npm run typecheck:admin",
     "build:web": "npm --prefix apps/web-client run build",
     "build:business": "npm --prefix services/business-nest run build",
     "build:payment": "npm --prefix services/payment-nest run build",
     "build:admin": "npm --prefix services/admin-nest run build",
     "build:all-ts": "npm run build:web && npm run build:business && npm run build:payment && npm run build:admin",
     "infra:up": "docker compose up -d",
-    "infra:down": "docker compose down"
+    "infra:down": "docker compose down",
+    "infra:ps": "docker compose ps",
+    "infra:logs": "docker compose logs -f --tail=100",
+    "infra:validate": "docker compose config --quiet && docker compose --profile services config --quiet",
+    "infra:verify": "powershell -ExecutionPolicy Bypass -File ./infra/scripts/verify-infra.ps1"
   },
   "engines": {
     "node": ">=20.0.0"
