@@ -2,43 +2,104 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://netverse3d.local/schemas/cafe-layout.v1.json",
   "title": "Netverse3D Cafe Grid Layout v1",
-  "description": "Chuẩn mặt bằng tiệm Net theo lưới ô vuông 1m x 1m dùng chung giữa 3D World Builder (Hoàng Anh), Business Validator và Game Service (Hoàng Pha).",
+  "description": "Chuẩn mặt bằng tiệm Net theo lưới ô vuông 1m x 1m dùng chung giữa 3D World Builder (Mod 2 - Hoàng Anh), Business Validator và Game Service Go (Mod 1 - Hoàng Pha). Quy tắc hình học bổ sung ở tầng Validator: (1) khi rotationDeg là 90 hoặc 270 thì kích thước chiếm lưới thực tế hoán đổi (effW = footprintD, effD = footprintW); (2) mọi vật thể phải nằm trọn trong biên [0..gridWidth) x [0..gridDepth); (3) không có 2 vật thể nào chồng lấn ô lưới; (4) spawnPoint nằm trong biên và không bị vật thể đè lên; (5) instanceId và seatId phải là duy nhất trong toàn phòng.",
   "type": "object",
+  "additionalProperties": false,
   "required": ["schemaVersion", "gridWidth", "gridDepth", "spawnPoint", "objects"],
   "properties": {
-    "schemaVersion": { "type": "integer", "const": 1 },
-    "gridWidth": { "type": "integer", "minimum": 8, "maximum": 40 },
-    "gridDepth": { "type": "integer", "minimum": 8, "maximum": 40 },
+    "schemaVersion": {
+      "type": "integer",
+      "const": 1
+    },
+    "layoutName": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 100,
+      "description": "Tên gợi nhớ của phiên bản mặt bằng (tùy chọn)"
+    },
+    "themeKey": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 50,
+      "description": "Mã chủ đề ánh sáng/sàn/tường của phòng 3D (mặc định: cyber_neon_v1)"
+    },
+    "gridWidth": {
+      "type": "integer",
+      "minimum": 8,
+      "maximum": 40,
+      "description": "Chiều rộng phòng theo trục X (đơn vị: ô 1m)"
+    },
+    "gridDepth": {
+      "type": "integer",
+      "minimum": 8,
+      "maximum": 40,
+      "description": "Chiều sâu phòng theo trục Z (đơn vị: ô 1m)"
+    },
     "spawnPoint": {
       "type": "object",
+      "additionalProperties": false,
       "required": ["gridX", "gridZ"],
       "properties": {
-        "gridX": { "type": "integer", "minimum": 0 },
-        "gridZ": { "type": "integer", "minimum": 0 }
+        "gridX": { "type": "integer", "minimum": 0, "maximum": 39 },
+        "gridZ": { "type": "integer", "minimum": 0, "maximum": 39 }
       }
     },
     "objects": {
       "type": "array",
+      "minItems": 1,
       "maxItems": 250,
       "items": {
         "type": "object",
-        "required": ["instanceId", "assetKey", "category", "gridX", "gridZ", "rotationDeg", "footprintW", "footprintD"],
+        "additionalProperties": false,
+        "required": [
+          "instanceId",
+          "assetKey",
+          "category",
+          "gridX",
+          "gridZ",
+          "rotationDeg",
+          "footprintW",
+          "footprintD"
+        ],
         "properties": {
-          "instanceId": { "type": "string", "minLength": 1 },
-          "assetKey": { "type": "string", "minLength": 1 },
+          "instanceId": {
+            "type": "string",
+            "pattern": "^[a-zA-Z0-9_-]{2,64}$",
+            "description": "Định danh duy nhất của vật thể trong mặt bằng"
+          },
+          "assetKey": {
+            "type": "string",
+            "pattern": "^[a-z0-9_.-]{2,64}$",
+            "description": "Khóa trỏ tới model .glb trong bảng business.assets / bucket MinIO netverse-assets"
+          },
           "category": {
             "type": "string",
             "enum": ["PC_STATION", "FURNITURE", "COUNTER", "FOOD_DRINK", "DECOR"]
           },
           "seatId": {
             "type": "string",
-            "description": "Bắt buộc có và là duy nhất nếu category == PC_STATION để Game Service khóa ghế"
+            "pattern": "^seat-[a-zA-Z0-9_-]{1,48}$",
+            "description": "Bắt buộc có và là duy nhất khi category === 'PC_STATION' để Game Service khóa ghế"
           },
-          "gridX": { "type": "integer", "minimum": 0 },
-          "gridZ": { "type": "integer", "minimum": 0 },
+          "gridX": { "type": "integer", "minimum": 0, "maximum": 39 },
+          "gridZ": { "type": "integer", "minimum": 0, "maximum": 39 },
           "rotationDeg": { "type": "integer", "enum": [0, 90, 180, 270] },
           "footprintW": { "type": "integer", "minimum": 1, "maximum": 6 },
           "footprintD": { "type": "integer", "minimum": 1, "maximum": 6 }
+        },
+        "if": {
+          "properties": {
+            "category": { "const": "PC_STATION" }
+          },
+          "required": ["category"]
+        },
+        "then": {
+          "required": ["seatId"]
+        },
+        "else": {
+          "not": {
+            "required": ["seatId"]
+          }
         }
       }
     }
