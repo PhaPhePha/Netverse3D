@@ -36,7 +36,7 @@ export function SocialAndReportPage() {
   const [details, setDetails] = useState('');
   const [formError, setFormError] = useState('');
 
-  // Kiem tra du lieu dau vao va gui bao cao vi pham (ban mau Sprint 1)
+  // Kiem tra du lieu dau vao roi bao thanh cong; chua goi API that, se noi vao abuse_reports o Sprint 3
   const handleSubmitReport = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (!targetName.trim() || !details.trim()) {

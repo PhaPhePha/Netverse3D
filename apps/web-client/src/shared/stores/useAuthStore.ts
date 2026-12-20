@@ -109,6 +109,7 @@ export const useAuthStore = create<AuthState>()(
     }),
     {
       // Luu phien dang nhap vao localStorage de giu trang thai khi tai lai trang
+      // Luu y: token trong localStorage co the bi doc neu trang dinh XSS, can can nhac khi lam auth that o Mod 4
       name: 'netverse3d-auth',
       storage: createJSONStorage(() => localStorage),
       partialize: (state) => ({

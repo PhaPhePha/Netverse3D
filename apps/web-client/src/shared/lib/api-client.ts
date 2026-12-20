@@ -1,4 +1,4 @@
-// Lop goi HTTP API dung chung qua Gateway, tu dinh kem JWT va chuan hoa loi
+// Ham goi HTTP API qua Gateway: gan JWT, doc JSON envelope va chuan hoa loi
 import { useAuthStore } from '@/shared/stores/useAuthStore';
 import { useUiStore } from '@/shared/stores/useUiStore';
 import {
@@ -79,6 +79,7 @@ export async function apiRequest<T>(
 ): Promise<ApiSuccessResponse<T>> {
   const { body, headers: customHeaders, skipAuth = false, notifyOnError = false, ...rest } = options;
 
+  // Tu dong gan Bearer token tru khi goi API cong khai (skipAuth) hoac da tu truyen header Authorization
   const headers = new Headers(customHeaders);
   if (!skipAuth) {
     const token = useAuthStore.getState().accessToken;
@@ -98,6 +99,7 @@ export async function apiRequest<T>(
     preparedBody = JSON.stringify(body);
   }
 
+  // fetch chi nem loi khi mat mang, nen gom thanh ApiClientError status 0 de giao dien xu ly dong nhat
   let response: Response;
   try {
     response = await fetch(path, {
@@ -142,7 +144,7 @@ export async function apiRequest<T>(
     };
   }
 
-  // Xu ly loi nghiep vu tu backend hoac loi HTTP/Gateway (502, 504)
+  // Co envelope loi thi lay ma loi cua backend; khong co (Gateway tra 502/504, HTML...) thi suy ra tu HTTP status
   let error: ApiClientError;
   if (isApiEnvelope(parsed) && parsed.success === false) {
     const code = parsed.error.code ?? resolveHttpFallbackCode(response.status);

@@ -1,4 +1,4 @@
-// Trang dat cho gon gang cho cac man hinh Mod 3 truoc khi ghep UI chi tiet
+// Trang giu cho cac man hinh chua co UI chi tiet, hien khung rong kem ten module
 import type { ReactNode } from 'react';
 import { Badge, EmptyState } from '@/shared/components/ui';
 

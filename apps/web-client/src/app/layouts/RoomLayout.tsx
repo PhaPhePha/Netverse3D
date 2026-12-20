@@ -27,6 +27,7 @@ export interface RoomLayoutProps {
 export function RoomLayout({ mode = 'room' }: RoomLayoutProps) {
   const navigate = useNavigate();
   const { cafeId = 'demo' } = useParams();
+  // Tab dang mo trong cua so May tinh ao (mini-game cua Mod 3 hoac tro ly AI cua Mod 6)
   const [virtualPcTab, setVirtualPcTab] = useState<'minigame' | 'ai'>('minigame');
   // Che do di dao toan man hinh: an thanh tren/duoi de danh >95% khung cho 3D
   const [isFullscreenWalk, setIsFullscreenWalk] = useState(false);
@@ -51,6 +52,8 @@ export function RoomLayout({ mode = 'room' }: RoomLayoutProps) {
     closeModal,
   } = useUiStore();
 
+  // Cung layout nay dung cho phong choi (room) va trang dung tiem cua chu tiem (builder)
+  // Builder khong co chat, thanh ghe va may tinh ao
   const isRoomMode = mode === 'room';
 
   // Bat/tat che do toan man hinh di dao va dong bo voi Fullscreen API cua trinh duyet
@@ -78,6 +81,7 @@ export function RoomLayout({ mode = 'room' }: RoomLayoutProps) {
     if (!isRoomMode) return;
     enterRoom(cafeId, `Tiệm Net #${cafeId}`);
     return () => {
+      // Don trang thai phong va modal de lan vao phong sau khong bi sot du lieu cu
       leaveRoom();
       closeModal();
       if (document.fullscreenElement) {
@@ -95,6 +99,7 @@ export function RoomLayout({ mode = 'room' }: RoomLayoutProps) {
     };
 
     const handleKeyDown = (event: KeyboardEvent) => {
+      // Bo qua phim tat khi nguoi dung dang go chu (chat, o nhap) de khong bat nham phim F
       const target = event.target as HTMLElement | null;
       const isTyping =
         target?.tagName === 'INPUT' ||
@@ -249,7 +254,7 @@ export function RoomLayout({ mode = 'room' }: RoomLayoutProps) {
           </div>
         </div>
 
-        {/* Khung Chat & Trang thai ghe (Mod 1): cot co dinh tren Desktop, drawer noi khi Mobile/Fullscreen */}
+        {/* Khung Chat & Trang thai ghe (Mod 1): tu lg tro len la cot co dinh (lg:static), nho hon thi la drawer noi */}
         {isRoomMode && isRoomChatOpen && (
           <aside
             className={

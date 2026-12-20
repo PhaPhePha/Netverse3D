@@ -60,7 +60,7 @@ export function CafeExplorePage() {
     };
   }, []);
 
-  // Loc danh sach tiem theo tu khoa va bo loc trang thai
+  // Loc theo tu khoa (ten, mo ta) truoc, sau do theo bo loc: 'open' = dang mo, 'available' = dang mo va con cho/con ghe
   const filteredCafes = useMemo(() => {
     const normalized = query.trim().toLowerCase();
     return MOCK_CAFES.filter((cafe) => {

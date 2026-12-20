@@ -29,7 +29,7 @@ export function OwnerDashboardPage() {
   const [query, setQuery] = useState('');
   const [filter, setFilter] = useState<PcFilter>('all');
 
-  // Tong hop nhanh trang thai cac may PC va ty le hoat dong
+  // Dem may theo trang thai; ty le su dung = may dang co khach / tong so may (lam tron, tranh chia cho 0)
   const stats = useMemo(() => {
     const occupied = MOCK_OWNER_PCS.filter((pc) => pc.status === 'occupied').length;
     const available = MOCK_OWNER_PCS.filter((pc) => pc.status === 'available').length;

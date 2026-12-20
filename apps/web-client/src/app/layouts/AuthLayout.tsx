@@ -1,4 +1,4 @@
-// Khung giao dien Dang nhap / Dang ky dang Split-Screen 2 cot chuyen nghiep (bao ngoai Mod 4)
+// Khung Dang nhap / Dang ky: cot gioi thieu ben trai (chi hien tu man hinh lg), cot form ben phai do Mod 4 gan vao
 import { ArrowLeft, Bot, CreditCard, Monitor, ShieldCheck } from 'lucide-react';
 import { Link, NavLink, Outlet, useNavigate } from 'react-router-dom';
 import { cn } from '@/shared/lib/cn';

@@ -29,7 +29,7 @@ export function AvatarProfilePage() {
   const [selectedPhoto, setSelectedPhoto] = useState<string | null>(user?.avatarPhotoUrl ?? null);
   const [selected3DId, setSelected3DId] = useState<string>(user?.avatarId ?? PRESET_3D_AVATARS[0].id);
 
-  // Dong bo lua chon khi doi tai khoan trong store
+  // Dat lai lua chon dang xem khi doi tai khoan hoac avatar trong store thay doi
   useEffect(() => {
     setSelectedPhoto(user?.avatarPhotoUrl ?? null);
     setSelected3DId(user?.avatarId ?? PRESET_3D_AVATARS[0].id);
@@ -52,6 +52,7 @@ export function AvatarProfilePage() {
       return;
     }
 
+    // Doc anh thanh data URL de xem truoc ngay; Sprint 2 se doi sang upload len server va luu URL
     const reader = new FileReader();
     reader.onload = () => {
       if (typeof reader.result === 'string') {
@@ -64,6 +65,7 @@ export function AvatarProfilePage() {
 
   // Luu lua chon anh ho so va ma nhan vat 3D vao useAuthStore
   const handleSaveProfile = () => {
+    // Luu y: anh base64 se nam trong localStorage (persist cua useAuthStore) nen moi gioi han 2MB
     updateAvatar(selected3DId, selectedPhoto);
     addToast({
       type: 'success',
