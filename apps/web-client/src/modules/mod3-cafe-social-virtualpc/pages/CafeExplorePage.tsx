@@ -19,6 +19,7 @@ import {
   Input,
   Tabs,
 } from '@/shared/components/ui';
+import { cn } from '@/shared/lib/cn';
 import { useRoomStore } from '@/shared/stores';
 import type { CafeSummaryDto } from '@/shared/types/contracts';
 
@@ -71,7 +72,11 @@ export function CafeExplorePage() {
 
       if (filter === 'open') return cafe.status === 'PUBLISHED';
       if (filter === 'available') {
-        return cafe.status === 'PUBLISHED' && cafe.onlinePlayers < cafe.maxCapacity && cafe.occupiedSeats < cafe.totalSeats;
+        return (
+          cafe.status === 'PUBLISHED' &&
+          cafe.onlinePlayers < cafe.maxCapacity &&
+          cafe.occupiedSeats < cafe.totalSeats
+        );
       }
       return true;
     });
@@ -87,13 +92,15 @@ export function CafeExplorePage() {
           <h1 className="text-xl font-semibold tracking-tight text-text-primary">
             Khám phá tiệm Net
           </h1>
-          <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-text-secondary">
+          <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-text-secondary tabular-nums">
             <span>
               Đang mở: <strong className="text-text-primary">{summary.openCount}</strong>
             </span>
+            <span className="text-border-strong">·</span>
             <span>
               Online: <strong className="text-success">{summary.totalOnline}</strong>
             </span>
+            <span className="text-border-strong">·</span>
             <span>
               Ghế trống: <strong className="text-accent">{summary.totalFreeSeats}</strong>
             </span>
@@ -148,25 +155,32 @@ export function CafeExplorePage() {
               {filteredCafes.map((cafe) => {
                 const statusMeta = getCafeStatusMeta(cafe);
                 const freeSeats = Math.max(0, cafe.totalSeats - cafe.occupiedSeats);
+                const occupancyPct =
+                  cafe.maxCapacity > 0
+                    ? Math.min(100, Math.round((cafe.onlinePlayers / cafe.maxCapacity) * 100))
+                    : 0;
 
                 return (
                   <Card
                     key={cafe.id}
                     variant={statusMeta.canJoin ? 'default' : 'dashed'}
-                    className="flex flex-col justify-between hover:border-border-strong"
+                    className="flex flex-col justify-between overflow-hidden hover:border-border-strong"
                   >
-                    <CardHeader>
-                      <div className="flex items-start justify-between gap-2">
-                        <CardTitle className="truncate">{cafe.name}</CardTitle>
-                        <Badge variant={statusMeta.variant} dot>
-                          {statusMeta.label}
-                        </Badge>
-                      </div>
+                    {/* Thanh nhan dau the gon de phan tach thi giac giua cac tiem */}
+                    <div className="flex items-center justify-between border-b border-border bg-bg-base/55 px-5 py-2.5">
+                      <span className="font-mono text-[11px] text-text-muted">#{cafe.id}</span>
+                      <Badge variant={statusMeta.variant} dot>
+                        {statusMeta.label}
+                      </Badge>
+                    </div>
+
+                    <CardHeader className="pt-4">
+                      <CardTitle className="truncate">{cafe.name}</CardTitle>
                       <CardDescription className="line-clamp-2">{cafe.description}</CardDescription>
                     </CardHeader>
 
-                    <CardContent className="pt-0">
-                      <div className="flex items-center gap-4 text-xs text-text-secondary">
+                    <CardContent className="flex flex-col gap-3 pt-0">
+                      <div className="flex items-center justify-between text-xs text-text-secondary tabular-nums">
                         <span className="inline-flex items-center gap-1.5">
                           <Users className="h-3.5 w-3.5 text-text-muted" />
                           {cafe.onlinePlayers}/{cafe.maxCapacity} người
@@ -175,6 +189,21 @@ export function CafeExplorePage() {
                           <Monitor className="h-3.5 w-3.5 text-text-muted" />
                           Còn {freeSeats}/{cafe.totalSeats} ghế
                         </span>
+                      </div>
+
+                      {/* Thanh ty le lap day phong manh */}
+                      <div className="h-1.5 w-full overflow-hidden rounded-full bg-bg-elevated">
+                        <div
+                          className={cn(
+                            'h-full rounded-full transition-all duration-300',
+                            occupancyPct >= 100
+                              ? 'bg-danger'
+                              : occupancyPct >= 80
+                                ? 'bg-warning'
+                                : 'bg-accent',
+                          )}
+                          style={{ width: `${occupancyPct}%` }}
+                        />
                       </div>
                     </CardContent>
 
@@ -211,7 +240,7 @@ export function CafeExplorePage() {
                       Còn hiệu lực
                     </Badge>
                   </div>
-                  <div className="flex items-center gap-1.5 text-xs text-text-secondary">
+                  <div className="flex items-center gap-1.5 text-xs text-text-secondary tabular-nums">
                     <Clock className="h-3.5 w-3.5 text-accent" />
                     <span>Còn lại khoảng {Math.ceil(entitlement.remainingSeconds / 60)} phút</span>
                   </div>
@@ -227,7 +256,7 @@ export function CafeExplorePage() {
                 className="w-full"
                 onClick={() => navigate('/payments')}
               >
-                Xem gói thuê & PayOS
+                Xem gói thuê &amp; PayOS
               </Button>
             </CardContent>
           </Card>
@@ -236,7 +265,9 @@ export function CafeExplorePage() {
             <CardHeader className="pb-2">
               <div className="flex items-center justify-between">
                 <CardTitle className="text-sm">Bạn bè online</CardTitle>
-                <Badge variant="neutral">{onlineFriends.length}</Badge>
+                <Badge variant="neutral" className="tabular-nums">
+                  {onlineFriends.length}
+                </Badge>
               </div>
             </CardHeader>
             <CardContent className="flex flex-col gap-2.5">

@@ -29,16 +29,19 @@ export function OwnerDashboardPage() {
   const [query, setQuery] = useState('');
   const [filter, setFilter] = useState<PcFilter>('all');
 
-  // Tong hop nhanh trang thai cac may PC trong tiem
+  // Tong hop nhanh trang thai cac may PC va ty le hoat dong
   const stats = useMemo(() => {
     const occupied = MOCK_OWNER_PCS.filter((pc) => pc.status === 'occupied').length;
     const available = MOCK_OWNER_PCS.filter((pc) => pc.status === 'available').length;
     const disconnected = MOCK_OWNER_PCS.filter((pc) => pc.status === 'disconnected').length;
+    const total = MOCK_OWNER_PCS.length;
+    const usagePct = total > 0 ? Math.round((occupied / total) * 100) : 0;
     return {
-      total: MOCK_OWNER_PCS.length,
+      total,
       occupied,
       available,
       disconnected,
+      usagePct,
     };
   }, []);
 
@@ -65,18 +68,34 @@ export function OwnerDashboardPage() {
           <h2 className="text-xl font-semibold tracking-tight text-text-primary">
             CyberZone Quận 1
           </h2>
-          <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-text-secondary">
+          <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-text-secondary tabular-nums">
             <span>
               Tổng máy: <strong className="text-text-primary">{stats.total} PC</strong>
             </span>
+            <span className="text-border-strong">·</span>
             <span>
               Đang ngồi: <strong className="text-accent">{stats.occupied} PC</strong>
             </span>
+            <span className="text-border-strong">·</span>
             <span>
               Trống: <strong className="text-success">{stats.available} PC</strong>
             </span>
+            <span className="text-border-strong">·</span>
             <span>
               Mất kết nối: <strong className="text-danger">{stats.disconnected} PC</strong>
+            </span>
+          </div>
+
+          {/* Thanh cong suat hoat dong gon */}
+          <div className="mt-2.5 flex items-center gap-3">
+            <div className="h-1.5 w-44 overflow-hidden rounded-full bg-bg-elevated">
+              <div
+                className="h-full rounded-full bg-accent transition-all duration-300"
+                style={{ width: `${stats.usagePct}%` }}
+              />
+            </div>
+            <span className="text-[11px] text-text-muted tabular-nums">
+              Công suất {stats.usagePct}%
             </span>
           </div>
         </div>
@@ -133,7 +152,7 @@ export function OwnerDashboardPage() {
                   variant="dashed"
                   className="flex min-h-[148px] flex-col items-center justify-center gap-1 p-4 text-center"
                 >
-                  <span className="text-sm font-medium text-text-secondary">{pc.label}</span>
+                  <span className="text-sm font-medium text-text-secondary tabular-nums">{pc.label}</span>
                   <span className="text-xs text-text-muted">Trống</span>
                 </Card>
               );
@@ -151,7 +170,7 @@ export function OwnerDashboardPage() {
                 }
               >
                 <div className="flex items-center justify-between gap-2">
-                  <span className="inline-flex items-center rounded-[8px] bg-brand px-2.5 py-1 text-xs font-semibold text-accent">
+                  <span className="inline-flex items-center rounded-[8px] bg-brand px-2.5 py-1 text-xs font-semibold text-accent tabular-nums">
                     {pc.label}
                   </span>
 
@@ -172,7 +191,13 @@ export function OwnerDashboardPage() {
                   <p className="truncate text-xs font-medium text-text-secondary">
                     @{pc.playerName}
                   </p>
-                  <p className={isDisconnected ? 'text-[11px] text-danger' : 'text-[11px] text-text-muted'}>
+                  <p
+                    className={
+                      isDisconnected
+                        ? 'text-[11px] text-danger'
+                        : 'text-[11px] text-text-muted tabular-nums'
+                    }
+                  >
                     {pc.elapsedLabel}
                   </p>
                 </div>
@@ -202,7 +227,7 @@ export function OwnerDashboardPage() {
                   <th className="px-5 py-2.5 text-right font-medium">Trạng thái</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-border">
+              <tbody className="divide-y divide-border tabular-nums">
                 {MOCK_RENTAL_PACKAGES.map((pkg) => (
                   <tr key={pkg.id} className="hover:bg-bg-elevated/40">
                     <td className="px-5 py-3 font-medium text-text-primary">{pkg.name}</td>
