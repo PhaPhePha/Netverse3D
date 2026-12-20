@@ -1,11 +1,16 @@
 // Cau hinh ban do dinh tuyen React Router v6 va phan quyen cho 6 modules
-import { Boxes, Clock, LayoutGrid, Ticket, UserCircle2, Users } from 'lucide-react';
+import { Boxes, Clock, Ticket } from 'lucide-react';
 import { Route, Routes } from 'react-router-dom';
 import { ProtectedRoute } from '@/app/guards/ProtectedRoute';
 import { AdminLayout, AuthLayout, MainLayout, OwnerLayout, RoomLayout } from '@/app/layouts';
 import { ErrorPage } from '@/app/pages/ErrorPage';
 import { ModulePlaceholderPage } from '@/app/pages/ModulePlaceholderPage';
-import { CafeDiscoveryAndVirtualPcPage } from '@/modules/mod3-cafe-social-virtualpc';
+import {
+  AvatarProfilePage,
+  CafeDiscoveryAndVirtualPcPage,
+  OwnerDashboardPage,
+  SocialAndReportPage,
+} from '@/modules/mod3-cafe-social-virtualpc';
 import { AuthAndAdminPortalPage } from '@/modules/mod4-auth-admin';
 import { PayOsCheckoutModalDemo } from '@/modules/mod5-payment-ops';
 import { VietnameseAiAssistantWidget } from '@/modules/mod6-ai-assistant';
@@ -36,17 +41,7 @@ export function AppRouter() {
       {/* Khu vuc quan ly Chu tiem (OWNER, ADMIN - Mod 3) */}
       <Route element={<ProtectedRoute allowedRoles={OWNER_ROLES} />}>
         <Route element={<OwnerLayout />}>
-          <Route
-            path="/owner"
-            element={
-              <ModulePlaceholderPage
-                title="Tổng quan máy & Trạng thái tiệm"
-                description="Hiển thị sơ đồ máy PC, trạng thái đang ngồi và doanh thu trong ngày (hoàn thiện UI mẫu ở giai đoạn tiếp theo)."
-                badgeText="MOD-3"
-                icon={<LayoutGrid className="h-5 w-5" />}
-              />
-            }
-          />
+          <Route path="/owner" element={<OwnerDashboardPage />} />
           <Route
             path="/owner/packages"
             element={
@@ -100,39 +95,9 @@ export function AppRouter() {
 
         {/* Cac trang yeu cau dang nhap */}
         <Route element={<ProtectedRoute allowedRoles={ALL_AUTHENTICATED_ROLES} />}>
-          <Route
-            path="/avatar"
-            element={
-              <ModulePlaceholderPage
-                title="Chọn Avatar & Hồ sơ"
-                description="Chọn ảnh đại diện hồ sơ và xem trước nhân vật 3D (hoàn thiện UI mẫu ở giai đoạn tiếp theo)."
-                badgeText="MOD-3"
-                icon={<UserCircle2 className="h-5 w-5" />}
-              />
-            }
-          />
-          <Route
-            path="/profile"
-            element={
-              <ModulePlaceholderPage
-                title="Hồ sơ cá nhân"
-                description="Chỉnh sửa thông tin tài khoản, ảnh đại diện và nhân vật 3D."
-                badgeText="MOD-3"
-                icon={<UserCircle2 className="h-5 w-5" />}
-              />
-            }
-          />
-          <Route
-            path="/social"
-            element={
-              <ModulePlaceholderPage
-                title="Bạn bè & Báo cáo"
-                description="Quản lý danh sách bạn bè, lịch sử ngồi máy và gửi báo cáo vi phạm."
-                badgeText="MOD-3"
-                icon={<Users className="h-5 w-5" />}
-              />
-            }
-          />
+          <Route path="/avatar" element={<AvatarProfilePage />} />
+          <Route path="/profile" element={<AvatarProfilePage />} />
+          <Route path="/social" element={<SocialAndReportPage />} />
           <Route path="/payments" element={<PayOsCheckoutModalDemo />} />
           <Route path="/ai-assistant" element={<VietnameseAiAssistantWidget />} />
         </Route>
