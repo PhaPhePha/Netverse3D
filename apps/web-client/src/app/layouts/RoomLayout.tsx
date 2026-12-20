@@ -2,13 +2,10 @@
 import { useCallback, useEffect, useState } from 'react';
 import {
   ArrowLeft,
-  Bot,
   Cpu,
   CreditCard,
-  Gamepad2,
   Maximize2,
   MessageSquare,
-  Minimize2,
   Monitor,
   Users,
   X,
@@ -16,9 +13,10 @@ import {
 import { useNavigate, useParams } from 'react-router-dom';
 import { RoomChatAndSyncPanel } from '@/modules/mod1-multiplayer-chat';
 import { CafeWorld3DCanvas } from '@/modules/mod2-world3d-builder';
-import { VietnameseAiAssistantWidget } from '@/modules/mod6-ai-assistant';
-import { Badge, Button, EmptyState, Modal, Tabs } from '@/shared/components/ui';
+import { Badge, Button } from '@/shared/components/ui';
 import { useRoomStore, useUiStore } from '@/shared/stores';
+import { FullscreenHud } from './room/FullscreenHud';
+import { VirtualPcModal } from './room/VirtualPcModal';
 
 export interface RoomLayoutProps {
   mode?: 'room' | 'builder';
@@ -27,8 +25,6 @@ export interface RoomLayoutProps {
 export function RoomLayout({ mode = 'room' }: RoomLayoutProps) {
   const navigate = useNavigate();
   const { cafeId = 'demo' } = useParams();
-  // Tab dang mo trong cua so May tinh ao (mini-game cua Mod 3 hoac tro ly AI cua Mod 6)
-  const [virtualPcTab, setVirtualPcTab] = useState<'minigame' | 'ai'>('minigame');
   // Che do di dao toan man hinh: an thanh tren/duoi de danh >95% khung cho 3D
   const [isFullscreenWalk, setIsFullscreenWalk] = useState(false);
 
@@ -199,57 +195,9 @@ export function RoomLayout({ mode = 'room' }: RoomLayoutProps) {
           >
             <CafeWorld3DCanvas />
 
-            {/* HUD noi toi gian o goc tren trai khi dang di dao toan man hinh */}
+            {/* Lop tien ich noi khi di dao toan man hinh */}
             {isFullscreenWalk && (
-              <div className="pointer-events-auto absolute left-4 top-4 z-20 flex items-center gap-2 rounded-[12px] border border-border-strong bg-bg-surface/90 px-2.5 py-1.5 shadow-xl backdrop-blur-xs">
-                <Button
-                  size="sm"
-                  variant="ghost"
-                  className="h-7 px-2 text-xs"
-                  leftIcon={<Minimize2 className="h-3.5 w-3.5" />}
-                  onClick={toggleFullscreenWalk}
-                >
-                  Thoát toàn màn hình
-                </Button>
-                <span className="h-3.5 w-px bg-border" aria-hidden="true" />
-                <span className="text-xs font-medium text-text-primary">
-                  {isRoomMode ? (currentCafeName ?? `Tiệm #${cafeId}`) : `3D Builder · ${cafeId}`}
-                </span>
-                {isRoomMode && (
-                  <Badge variant="success" dot className="py-0 text-[11px] tabular-nums">
-                    {onlineCount}/{maxCapacity}
-                  </Badge>
-                )}
-              </div>
-            )}
-
-            {/* Thanh phim tat va tien ich noi gon o day khung khi di dao toan man hinh */}
-            {isFullscreenWalk && isRoomMode && (
-              <div className="pointer-events-auto absolute bottom-4 left-1/2 z-20 flex -translate-x-1/2 items-center gap-2 rounded-[14px] border border-border-strong bg-bg-surface/90 px-3 py-2 shadow-xl backdrop-blur-xs">
-                <span className="hidden md:inline text-[11px] text-text-secondary">
-                  <strong className="text-text-primary">WASD</strong> Di chuyển ·{' '}
-                  <strong className="text-text-primary">E</strong> Ngồi máy ·{' '}
-                  <strong className="text-text-primary">Esc</strong> Thoát
-                </span>
-                <span className="hidden md:inline h-3.5 w-px bg-border" aria-hidden="true" />
-                <Button
-                  size="sm"
-                  variant="secondary"
-                  className="h-8 px-2.5 text-xs"
-                  leftIcon={<MessageSquare className="h-3.5 w-3.5" />}
-                  onClick={toggleRoomChat}
-                >
-                  Chat
-                </Button>
-                <Button
-                  size="sm"
-                  className="h-8 px-3 text-xs"
-                  leftIcon={<Monitor className="h-3.5 w-3.5" />}
-                  onClick={() => openModal('virtual-pc')}
-                >
-                  Máy tính ảo
-                </Button>
-              </div>
+              <FullscreenHud cafeId={cafeId} isRoomMode={isRoomMode} onExit={toggleFullscreenWalk} />
             )}
           </div>
         </div>
@@ -321,36 +269,7 @@ export function RoomLayout({ mode = 'room' }: RoomLayoutProps) {
       )}
 
       {/* Cua so phu May tinh ao: ghep Mini-game 2D (Mod 3) va Tro ly AI (Mod 6) */}
-      {isRoomMode && (
-        <Modal
-          open={activeModal === 'virtual-pc'}
-          onClose={closeModal}
-          size="xl"
-          title="Máy tính ảo"
-          description="Mở trực tiếp trên không gian 3D — hỗ trợ Mini-game 2D và Trợ lý AI tiếng Việt."
-        >
-          <div className="flex flex-col gap-4">
-            <Tabs
-              activeId={virtualPcTab}
-              onChange={(id) => setVirtualPcTab(id as 'minigame' | 'ai')}
-              items={[
-                { id: 'minigame', label: 'Mini-game 2D', icon: <Gamepad2 className="h-4 w-4" /> },
-                { id: 'ai', label: 'Trợ lý AI (Mod 6)', icon: <Bot className="h-4 w-4" /> },
-              ]}
-            />
-
-            {virtualPcTab === 'minigame' ? (
-              <EmptyState
-                icon={<Gamepad2 className="h-5 w-5" />}
-                title="Khung Mini-game 2D (Mod 3)"
-                description="Khu vực đặt Mini-game 2048 trên máy tính ảo — sẵn sàng ghép logic game ở Sprint 3."
-              />
-            ) : (
-              <VietnameseAiAssistantWidget />
-            )}
-          </div>
-        </Modal>
-      )}
+      {isRoomMode && <VirtualPcModal />}
     </div>
   );
 }

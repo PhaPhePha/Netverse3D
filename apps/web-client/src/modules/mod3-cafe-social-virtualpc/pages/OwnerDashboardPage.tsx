@@ -1,28 +1,13 @@
 // Trang Tong quan Quan ly Chu tiem voi luoi 8 may PC va danh sach goi thue (D06 / M06)
 import { useMemo, useState } from 'react';
-import { Cuboid, Search, WifiOff } from 'lucide-react';
+import { Cuboid, Search } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
-import {
-  MOCK_OWNER_PCS,
-  MOCK_RENTAL_PACKAGES,
-} from '@/modules/mod3-cafe-social-virtualpc/data/mockMod3Data';
-import {
-  Badge,
-  Button,
-  Card,
-  CardContent,
-  CardHeader,
-  CardTitle,
-  EmptyState,
-  Input,
-  Tabs,
-} from '@/shared/components/ui';
+import { OwnerPcCard } from '@/modules/mod3-cafe-social-virtualpc/components/OwnerPcCard';
+import { RentalPackagesCard } from '@/modules/mod3-cafe-social-virtualpc/components/RentalPackagesCard';
+import { MOCK_OWNER_PCS } from '@/modules/mod3-cafe-social-virtualpc/data/mockMod3Data';
+import { Button, EmptyState, Input, Tabs } from '@/shared/components/ui';
 
 type PcFilter = 'all' | 'occupied' | 'available';
-
-function formatVnd(amount: number): string {
-  return `${amount.toLocaleString('vi-VN')} đ`;
-}
 
 export function OwnerDashboardPage() {
   const navigate = useNavigate();
@@ -144,107 +129,14 @@ export function OwnerDashboardPage() {
         />
       ) : (
         <div className="grid grid-cols-2 gap-3.5 md:grid-cols-4">
-          {filteredPcs.map((pc) => {
-            if (pc.status === 'available') {
-              return (
-                <Card
-                  key={pc.id}
-                  variant="dashed"
-                  className="flex min-h-[148px] flex-col items-center justify-center gap-1 p-4 text-center"
-                >
-                  <span className="text-sm font-medium text-text-secondary tabular-nums">{pc.label}</span>
-                  <span className="text-xs text-text-muted">Trống</span>
-                </Card>
-              );
-            }
-
-            const isDisconnected = pc.status === 'disconnected';
-
-            return (
-              <Card
-                key={pc.id}
-                className={
-                  isDisconnected
-                    ? 'flex min-h-[148px] flex-col justify-between border-danger/40 p-4'
-                    : 'flex min-h-[148px] flex-col justify-between p-4 hover:border-border-strong'
-                }
-              >
-                <div className="flex items-center justify-between gap-2">
-                  <span className="inline-flex items-center rounded-[8px] bg-brand px-2.5 py-1 text-xs font-semibold text-accent tabular-nums">
-                    {pc.label}
-                  </span>
-
-                  {isDisconnected ? (
-                    <WifiOff className="h-3.5 w-3.5 text-danger" aria-label="Mất kết nối" />
-                  ) : (
-                    <span className="h-2 w-2 rounded-full bg-success" aria-label="Đang hoạt động" />
-                  )}
-                </div>
-
-                <div className="mt-3">
-                  <p className="truncate text-sm font-medium text-text-primary">
-                    {pc.packageName}
-                  </p>
-                </div>
-
-                <div className="mt-3 border-t border-border pt-2.5">
-                  <p className="truncate text-xs font-medium text-text-secondary">
-                    @{pc.playerName}
-                  </p>
-                  <p
-                    className={
-                      isDisconnected
-                        ? 'text-[11px] text-danger'
-                        : 'text-[11px] text-text-muted tabular-nums'
-                    }
-                  >
-                    {pc.elapsedLabel}
-                  </p>
-                </div>
-              </Card>
-            );
-          })}
+          {filteredPcs.map((pc) => (
+            <OwnerPcCard key={pc.id} pc={pc} />
+          ))}
         </div>
       )}
 
       {/* Danh sach goi thue may ao hien co cua tiem */}
-      <Card>
-        <CardHeader className="flex-row items-center justify-between pb-3">
-          <CardTitle>Gói thuê máy ảo</CardTitle>
-          <Button size="sm" variant="secondary" onClick={() => navigate('/owner/packages')}>
-            Quản lý gói
-          </Button>
-        </CardHeader>
-
-        <CardContent className="p-0">
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs">
-              <thead>
-                <tr className="border-y border-border bg-bg-base/50 text-text-muted">
-                  <th className="px-5 py-2.5 font-medium">Tên gói</th>
-                  <th className="px-5 py-2.5 font-medium">Thời lượng</th>
-                  <th className="px-5 py-2.5 font-medium">Đơn giá</th>
-                  <th className="px-5 py-2.5 text-right font-medium">Trạng thái</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-border tabular-nums">
-                {MOCK_RENTAL_PACKAGES.map((pkg) => (
-                  <tr key={pkg.id} className="hover:bg-bg-elevated/40">
-                    <td className="px-5 py-3 font-medium text-text-primary">{pkg.name}</td>
-                    <td className="px-5 py-3 text-text-secondary">{pkg.durationMinutes} phút</td>
-                    <td className="px-5 py-3 text-text-primary">{formatVnd(pkg.priceVnd)}</td>
-                    <td className="px-5 py-3 text-right">
-                      <Badge variant={pkg.isActive ? 'success' : 'neutral'} dot>
-                        {pkg.isActive ? 'Đang bán' : 'Tạm ẩn'}
-                      </Badge>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </CardContent>
-      </Card>
+      <RentalPackagesCard />
     </div>
   );
 }

@@ -7,7 +7,7 @@ import { ErrorPage } from '@/app/pages/ErrorPage';
 import { ModulePlaceholderPage } from '@/app/pages/ModulePlaceholderPage';
 import {
   AvatarProfilePage,
-  CafeDiscoveryAndVirtualPcPage,
+  CafeExplorePage,
   OwnerDashboardPage,
   SocialAndReportPage,
 } from '@/modules/mod3-cafe-social-virtualpc';
@@ -89,8 +89,8 @@ export function AppRouter() {
       {/* Khu vuc chinh cua nguoi choi (MainLayout) */}
       <Route element={<MainLayout />}>
         {/* Trang kham pha cong khai va duong dan tuong thich tu template goc */}
-        <Route path="/" element={<CafeDiscoveryAndVirtualPcPage />} />
-        <Route path="/explore" element={<CafeDiscoveryAndVirtualPcPage />} />
+        <Route path="/" element={<CafeExplorePage />} />
+        <Route path="/explore" element={<CafeExplorePage />} />
         <Route path="/auth-admin" element={<AuthAndAdminPortalPage />} />
 
         {/* Cac trang yeu cau dang nhap */}
