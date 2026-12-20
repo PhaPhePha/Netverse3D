@@ -10,7 +10,7 @@ import defaultLayout from '../../../../../packages/contracts/layout/default-cafe
 import { InstancedMesh, Matrix4, Mesh, Object3D } from 'three';
 
 const MINIO_AVATAR_URL = 'http://localhost:9000/netverse-assets/kan-12/avatar/avatar-benchmark-static-01.glb';
-const {gridWidth, gridDepth} = defaultLayout;
+const {gridWidth, gridDepth, spawnPoint} = defaultLayout;
 const stations = defaultLayout.objects.filter(
   (object) => object.category === 'PC_STATION',
 );
@@ -237,6 +237,10 @@ export function CafeWorld3DCanvas() {
           <mesh position ={[gridWidth /2, -0.05, gridDepth /2]}>
             <boxGeometry args = {[gridWidth, 0.1, gridDepth]} />
             <meshStandardMaterial color = "#607080" />
+          </mesh>
+          <mesh position={[spawnPoint.gridX,0.02, spawnPoint.gridZ]}>
+            <cylinderGeometry args={[0.35,0.35,0.04,32]} />
+            <meshBasicMaterial color="#facc15" />
           </mesh>
 
           {stations.map((station) => {
