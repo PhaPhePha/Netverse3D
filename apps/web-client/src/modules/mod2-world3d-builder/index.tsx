@@ -10,6 +10,7 @@ import defaultLayout from '../../../../../packages/contracts/layout/default-cafe
 import { InstancedMesh, Matrix4, Mesh, Object3D } from 'three';
 
 const MINIO_AVATAR_URL = 'http://localhost:9000/netverse-assets/kan-12/avatar/avatar-benchmark-static-01.glb';
+const DEFAULT_SCALE = 0.36;
 const {gridWidth, gridDepth, spawnPoint} = defaultLayout;
 const stations = defaultLayout.objects.filter(
   (object) => object.category === 'PC_STATION',
@@ -31,10 +32,22 @@ class AvatarErrorBoundary extends Component<
     return this.props.children;
   }
 }
-function LocalAvatar({url}: {url: string}){
+function LocalAvatar({
+  url,
+  scale,
+}:{
+  url: string;
+  scale:number;
+  }){
   const{ scene} = useGLTF(url);
 
-  return<primitive object={scene} position={[7,0,5.5]} scale={0.36}/>;
+  return(
+  <primitive
+   object={scene}
+   position={[7,0,5.5]}
+   scale={scale}
+   />
+  );
 }
 type AvatarPosition = [number, number, number];
 type AvatarRenderMode = 'mesh' | 'instanced';
@@ -171,6 +184,7 @@ export function CafeWorld3DCanvas() {
   const [renderStats, setrenderStats] = useState<RenderStats | null>(null);
   const [avatarCount, setAvatarCount] = useState(10);
   const [avatarRenderMode, setAvatarRenderMode] = useState<AvatarRenderMode>('instanced')
+  const [modelScale, setModelScale] = useState(DEFAULT_SCALE);
   useEffect(() =>{
     if(!avatarUrl) return;
 
@@ -198,6 +212,55 @@ export function CafeWorld3DCanvas() {
           Tai avatar tu MinIO
         </button>
       </label>
+      <div style={{ marginTop: 8, marginBottom: 8 }}>
+  <label>
+    Scale:{" "}
+    <input
+      type="number"
+      min={0.01}
+      max={10}
+      step={0.01}
+      value={modelScale}
+      onChange={(event) => {
+        const value = event.currentTarget.valueAsNumber;
+
+        if (value >= 0.01 && value <= 10) {
+          setModelScale(value);
+        }
+      }}
+      style={{ width: 80 }}
+    />
+  </label>
+
+  <button
+    type="button"
+    onClick={() =>
+      setModelScale((prev) =>
+        Math.max(0.01, Number((prev - 0.1).toFixed(2)))
+      )
+    }
+  >
+    −
+  </button>
+
+  <button
+    type="button"
+    onClick={() =>
+      setModelScale((prev) =>
+        Math.min(10, Number((prev + 0.1).toFixed(2)))
+      )
+    }
+  >
+    +
+  </button>
+
+  <button
+    type="button"
+    onClick={() => setModelScale(DEFAULT_SCALE)}
+  >
+    Đặt lại
+  </button>
+</div>
       <div>
         <span> So Avatar MinIO: </span>
         {AVATAR_COUNTS.map((count) => (
@@ -246,7 +309,7 @@ export function CafeWorld3DCanvas() {
           {stations.map((station) => {
             const {gridX, gridZ, footprintW, footprintD, rotationDeg} = station;
             const swapsAxes = rotationDeg === 90 || rotationDeg ===270;
-            
+
 
           const gridWidth = swapsAxes ? footprintD: footprintW;
           const gridDepth = swapsAxes ? footprintW: footprintD;
@@ -272,7 +335,10 @@ export function CafeWorld3DCanvas() {
                   <InstancedAvatar url={avatarUrl} count={avatarCount} />
                   )
                 ) : (
-                  <LocalAvatar url={avatarUrl} />
+                  <LocalAvatar
+                  url={avatarUrl}
+                  scale = {modelScale}
+                  />
               )}
             </Suspense>
             </AvatarErrorBoundary>
@@ -287,6 +353,6 @@ export function CafeWorld3DCanvas() {
     : 'Đang đo hiệu năng…'}
       </p>
     </section>
-    
+
   );
 }
