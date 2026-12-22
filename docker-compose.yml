@@ -2,15 +2,43 @@ name: netverse3d
 
 # ============================================================================
 # NETVERSE3D - DOCKER COMPOSE INFRASTRUCTURE (RAM-OPTIMIZED < 1.5GB)
+# Chủ sở hữu hạ tầng (Module 5): Tô Nguyễn Khải (080206006982)
+#
 # - Chạy hạ tầng nền hàng ngày khi dev:   docker compose up -d
 # - Chạy full cả 5 backend containers:    docker compose --profile services up -d --build
+# - Kiểm tra sức khỏe toàn bộ hạ tầng:    npm run infra:verify
 # ============================================================================
 
+networks:
+  netverse-net:
+    name: netverse3d-network
+    driver: bridge
+
 services:
+  # --------------------------------------------------------------------------
+  # 1. PostgreSQL 16 (1 cụm duy nhất, tách 3 logical schemas: business/payment/admin)
+  # --------------------------------------------------------------------------
   postgres:
     image: postgres:16-alpine
     container_name: netverse-postgres
     restart: unless-stopped
+    mem_limit: 256m
+    networks:
+      - netverse-net
+    command:
+      - postgres
+      - -c
+      - shared_buffers=64MB
+      - -c
+      - work_mem=4MB
+      - -c
+      - maintenance_work_mem=32MB
+      - -c
+      - effective_cache_size=128MB
+      - -c
+      - max_connections=100
+      - -c
+      - log_min_duration_statement=500
     environment:
       POSTGRES_DB: ${POSTGRES_DB:-netverse3d}
       POSTGRES_USER: ${POSTGRES_USER:-netverse}
@@ -20,17 +48,34 @@ services:
     volumes:
       - postgres_data:/var/lib/postgresql/data
       - ./infra/postgres/init-schemas.sql:/docker-entrypoint-initdb.d/01-init-schemas.sql:ro
+      - ./infra/postgres/02-init-payment-schema.sql:/docker-entrypoint-initdb.d/02-init-payment-schema.sql:ro
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-netverse} -d ${POSTGRES_DB:-netverse3d}"]
       interval: 5s
       timeout: 3s
       retries: 10
+      start_period: 5s
 
+  # --------------------------------------------------------------------------
+  # 2. Redis 7 (Presence, Authoritative Seat Locks & AI Queue)
+  # --------------------------------------------------------------------------
   redis:
     image: redis:7-alpine
     container_name: netverse-redis
     restart: unless-stopped
-    command: ["redis-server", "--appendonly", "yes", "--maxmemory", "256mb", "--maxmemory-policy", "noeviction"]
+    mem_limit: 300m
+    networks:
+      - netverse-net
+    command:
+      - redis-server
+      - --appendonly
+      - "yes"
+      - --maxmemory
+      - 256mb
+      - --maxmemory-policy
+      - noeviction
+      - --save
+      - "60 100"
     ports:
       - "${REDIS_PORT:-6379}:6379"
     volumes:
@@ -40,20 +85,34 @@ services:
       interval: 5s
       timeout: 3s
       retries: 10
+      start_period: 5s
 
-  # Redpanda: Tương thích 100% chuẩn Apache Kafka API nhưng không tốn RAM cho JVM/Zookeeper
+  # --------------------------------------------------------------------------
+  # 3. Redpanda (100% tương thích Apache Kafka API, ~300-400MB RAM thay vì 2.5GB JVM)
+  # --------------------------------------------------------------------------
   redpanda:
     image: docker.redpanda.com/redpandadata/redpanda:v24.2.8
     container_name: netverse-kafka
     restart: unless-stopped
+    mem_limit: 512m
+    networks:
+      - netverse-net
     command:
       - redpanda
       - start
-      - --kafka-addr internal://0.0.0.0:9092,external://0.0.0.0:19092
-      - --advertise-kafka-addr internal://redpanda:9092,external://localhost:19092
-      - --smp 1
-      - --memory 512M
-      - --mode dev-container
+      - --kafka-addr
+      - internal://0.0.0.0:9092,external://0.0.0.0:19092
+      - --advertise-kafka-addr
+      - internal://redpanda:9092,external://localhost:19092
+      - --smp
+      - "1"
+      - --memory
+      - 384M
+      - --reserve-memory
+      - 0M
+      - --overprovisioned
+      - --mode
+      - dev-container
       - --default-log-level=warn
     ports:
       - "19092:19092"
@@ -63,12 +122,47 @@ services:
       test: ["CMD-SHELL", "rpk cluster health | grep -E 'Healthy:.+true' || exit 1"]
       interval: 10s
       timeout: 5s
-      retries: 10
+      retries: 12
+      start_period: 15s
 
+  # Tự động khởi tạo 4 Kafka topics chuẩn theo .env.example (idempotent, thoát sau khi xong)
+  redpanda-init:
+    image: docker.redpanda.com/redpandadata/redpanda:v24.2.8
+    container_name: netverse-kafka-init
+    restart: "no"
+    mem_limit: 128m
+    networks:
+      - netverse-net
+    depends_on:
+      redpanda:
+        condition: service_healthy
+    environment:
+      KAFKA_TOPIC_PAYMENT_VERIFIED: ${KAFKA_TOPIC_PAYMENT_VERIFIED:-payment.order.verified}
+      KAFKA_TOPIC_ENTITLEMENT_UPDATED: ${KAFKA_TOPIC_ENTITLEMENT_UPDATED:-rental.entitlement.updated}
+      KAFKA_TOPIC_LAYOUT_PUBLISHED: ${KAFKA_TOPIC_LAYOUT_PUBLISHED:-cafe.layout.published}
+      KAFKA_TOPIC_AUDIT_LOG: ${KAFKA_TOPIC_AUDIT_LOG:-system.audit.logged}
+    entrypoint:
+      - /bin/sh
+      - -c
+      - |
+        set -e
+        for topic in "$${KAFKA_TOPIC_PAYMENT_VERIFIED}" "$${KAFKA_TOPIC_ENTITLEMENT_UPDATED}" "$${KAFKA_TOPIC_LAYOUT_PUBLISHED}" "$${KAFKA_TOPIC_AUDIT_LOG}"; do
+          echo "Ensuring Kafka topic: $${topic}"
+          rpk topic create "$${topic}" --brokers redpanda:9092 --partitions 1 --replicas 1 2>&1 | grep -v "TOPIC_ALREADY_EXISTS" || true
+        done
+        rpk topic list --brokers redpanda:9092
+        echo "Redpanda/Kafka topics initialized successfully."
+
+  # --------------------------------------------------------------------------
+  # 4. MinIO Object Storage (pgsty/minio tương thích 100% MinIO S3 API)
+  # --------------------------------------------------------------------------
   minio:
-    image: minio/minio:latest
+    image: pgsty/minio:latest
     container_name: netverse-minio
     restart: unless-stopped
+    mem_limit: 256m
+    networks:
+      - netverse-net
     command: server /data --console-address ":9001"
     environment:
       MINIO_ROOT_USER: ${MINIO_ACCESS_KEY:-netverse_minio}
@@ -78,12 +172,23 @@ services:
       - "${MINIO_CONSOLE_PORT:-9001}:9001"
     volumes:
       - minio_data:/data
+    healthcheck:
+      test: ["CMD-SHELL", "curl -sf http://127.0.0.1:9000/minio/health/live || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 10s
 
   minio-init:
-    image: minio/mc:latest
+    image: pgsty/mc:latest
     container_name: netverse-minio-init
+    restart: "no"
+    mem_limit: 128m
+    networks:
+      - netverse-net
     depends_on:
-      - minio
+      minio:
+        condition: service_healthy
     environment:
       MINIO_ACCESS_KEY: ${MINIO_ACCESS_KEY:-netverse_minio}
       MINIO_SECRET_KEY: ${MINIO_SECRET_KEY:-netverse_minio_pass}
@@ -102,16 +207,28 @@ services:
       exit 0;
       "
 
+  # --------------------------------------------------------------------------
+  # 5. API Gateway (Nginx 1.27 - Routing, WebSocket Upgrade, CORS, Rate Limit)
+  # --------------------------------------------------------------------------
   api-gateway:
     image: nginx:1.27-alpine
     container_name: netverse-gateway
     restart: unless-stopped
+    mem_limit: 96m
+    networks:
+      - netverse-net
     ports:
       - "${GATEWAY_PORT:-8080}:8080"
     volumes:
       - ./infra/gateway/nginx.conf:/etc/nginx/nginx.conf:ro
     extra_hosts:
       - "host.docker.internal:host-gateway"
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:8080/health >/dev/null 2>&1 || exit 1"]
+      interval: 10s
+      timeout: 3s
+      retries: 6
+      start_period: 5s
 
   # ==================== 5 DEPLOYABLE BACKEND SERVICES (Profile: services) ====================
   game-service:
@@ -119,22 +236,36 @@ services:
     build:
       context: ./services/game-go
     container_name: netverse-game-go
+    restart: unless-stopped
+    mem_limit: 256m
+    networks:
+      - netverse-net
     environment:
       PORT: 4000
       JWT_SECRET: ${JWT_SECRET:-change-me-in-local-env-netverse3d-hs256-secret-key}
       REDIS_URL: redis://redis:6379/0
       BUSINESS_GRPC_ADDR: business-service:50051
     ports:
-      - "4000:4000"
+      - "${GAME_SERVICE_PORT:-4000}:4000"
     depends_on:
       redis:
         condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:4000/health >/dev/null 2>&1 || exit 1"]
+      interval: 15s
+      timeout: 3s
+      retries: 5
+      start_period: 10s
 
   business-service:
     profiles: ["services"]
     build:
       context: ./services/business-nest
     container_name: netverse-business-nest
+    restart: unless-stopped
+    mem_limit: 384m
+    networks:
+      - netverse-net
     environment:
       PORT: 4001
       JWT_SECRET: ${JWT_SECRET:-change-me-in-local-env-netverse3d-hs256-secret-key}
@@ -143,63 +274,127 @@ services:
       KAFKA_BROKERS: redpanda:9092
       MINIO_ENDPOINT: minio
       MINIO_PORT: 9000
+      MINIO_ACCESS_KEY: ${MINIO_ACCESS_KEY:-netverse_minio}
+      MINIO_SECRET_KEY: ${MINIO_SECRET_KEY:-netverse_minio_pass}
+      MINIO_BUCKET_ASSETS: ${MINIO_BUCKET_ASSETS:-netverse-assets}
     ports:
-      - "4001:4001"
-      - "50051:50051"
+      - "${BUSINESS_SERVICE_PORT:-4001}:4001"
+      - "${BUSINESS_GRPC_PORT:-50051}:50051"
     depends_on:
       postgres:
         condition: service_healthy
+      redis:
+        condition: service_healthy
+      redpanda:
+        condition: service_healthy
+      minio:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:4001/health >/dev/null 2>&1 || exit 1"]
+      interval: 15s
+      timeout: 3s
+      retries: 5
+      start_period: 15s
 
   payment-service:
     profiles: ["services"]
     build:
       context: ./services/payment-nest
     container_name: netverse-payment-nest
+    restart: unless-stopped
+    mem_limit: 384m
+    networks:
+      - netverse-net
     environment:
       PORT: 4002
+      NODE_ENV: ${NODE_ENV:-development}
       JWT_SECRET: ${JWT_SECRET:-change-me-in-local-env-netverse3d-hs256-secret-key}
       DATABASE_URL: postgresql://${POSTGRES_USER:-netverse}:${POSTGRES_PASSWORD:-netverse_dev_pass}@postgres:5432/${POSTGRES_DB:-netverse3d}?schema=payment
       KAFKA_BROKERS: redpanda:9092
+      KAFKA_TOPIC_PAYMENT_VERIFIED: ${KAFKA_TOPIC_PAYMENT_VERIFIED:-payment.order.verified}
+      KAFKA_TOPIC_ENTITLEMENT_UPDATED: ${KAFKA_TOPIC_ENTITLEMENT_UPDATED:-rental.entitlement.updated}
+      PAYOS_CLIENT_ID: ${PAYOS_CLIENT_ID:-}
+      PAYOS_API_KEY: ${PAYOS_API_KEY:-}
+      PAYOS_CHECKSUM_KEY: ${PAYOS_CHECKSUM_KEY:-}
+      PAYOS_RETURN_URL: ${PAYOS_RETURN_URL:-http://localhost:5173/payments/return}
+      PAYOS_CANCEL_URL: ${PAYOS_CANCEL_URL:-http://localhost:5173/payments/cancel}
     ports:
-      - "4002:4002"
+      - "${PAYMENT_SERVICE_PORT:-4002}:4002"
     depends_on:
       postgres:
         condition: service_healthy
+      redpanda:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:4002/health >/dev/null 2>&1 || exit 1"]
+      interval: 15s
+      timeout: 3s
+      retries: 5
+      start_period: 15s
 
   admin-service:
     profiles: ["services"]
     build:
       context: ./services/admin-nest
     container_name: netverse-admin-nest
+    restart: unless-stopped
+    mem_limit: 384m
+    networks:
+      - netverse-net
     environment:
       PORT: 4003
       JWT_SECRET: ${JWT_SECRET:-change-me-in-local-env-netverse3d-hs256-secret-key}
       DATABASE_URL: postgresql://${POSTGRES_USER:-netverse}:${POSTGRES_PASSWORD:-netverse_dev_pass}@postgres:5432/${POSTGRES_DB:-netverse3d}?schema=admin
       KAFKA_BROKERS: redpanda:9092
     ports:
-      - "4003:4003"
+      - "${ADMIN_SERVICE_PORT:-4003}:4003"
     depends_on:
       postgres:
         condition: service_healthy
+      redpanda:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:4003/health >/dev/null 2>&1 || exit 1"]
+      interval: 15s
+      timeout: 3s
+      retries: 5
+      start_period: 15s
 
   ai-service:
     profiles: ["services"]
     build:
       context: ./services/ai-python
     container_name: netverse-ai-python
+    restart: unless-stopped
+    mem_limit: 512m
+    networks:
+      - netverse-net
     environment:
       PORT: 4004
       JWT_SECRET: ${JWT_SECRET:-change-me-in-local-env-netverse3d-hs256-secret-key}
       REDIS_URL: redis://redis:6379/0
       MINIO_ENDPOINT: minio:9000
+      MINIO_ACCESS_KEY: ${MINIO_ACCESS_KEY:-netverse_minio}
+      MINIO_SECRET_KEY: ${MINIO_SECRET_KEY:-netverse_minio_pass}
+      MINIO_BUCKET_TTS: ${MINIO_BUCKET_TTS:-netverse-tts-audio}
       OLLAMA_BASE_URL: ${OLLAMA_BASE_URL:-http://host.docker.internal:11434}
+      OLLAMA_MODEL: ${OLLAMA_MODEL:-qwen2.5:3b}
+      AI_MAX_CONCURRENT_JOBS: ${AI_MAX_CONCURRENT_JOBS:-2}
     ports:
-      - "4004:4004"
+      - "${AI_SERVICE_PORT:-4004}:4004"
     extra_hosts:
       - "host.docker.internal:host-gateway"
     depends_on:
       redis:
         condition: service_healthy
+      minio:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "python -c \"import urllib.request; urllib.request.urlopen('http://127.0.0.1:4004/health', timeout=2)\" || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 15s
 
 volumes:
   postgres_data:
