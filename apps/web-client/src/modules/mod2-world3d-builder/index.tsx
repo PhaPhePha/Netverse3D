@@ -8,6 +8,9 @@ import {Html, OrbitControls, useGLTF} from '@react-three/drei';
 import { useFrame, Canvas } from '@react-three/fiber';
 import defaultLayout from '../../../../../packages/contracts/layout/default-cafe-layout.json';
 import { InstancedMesh, Matrix4, Mesh, Object3D } from 'three';
+import { RoomFloor } from './components/RoomFloor';
+import { SpawnMarker } from './components/SpawnMarker';
+import { StationPlaceholders } from './components/StationPlaceholders';
 
 const MINIO_AVATAR_URL = 'http://localhost:9000/netverse-assets/kan-12/avatar/avatar-benchmark-static-01.glb';
 const DEFAULT_SCALE = 0.36;
@@ -297,34 +300,12 @@ export function CafeWorld3DCanvas() {
           <ambientLight intensity = {0.4}/>
           <directionalLight position = {[3,5,2]} intensity = {2} />
 
-          <mesh position ={[gridWidth /2, -0.05, gridDepth /2]}>
-            <boxGeometry args = {[gridWidth, 0.1, gridDepth]} />
-            <meshStandardMaterial color = "#607080" />
-          </mesh>
-          <mesh position={[spawnPoint.gridX,0.02, spawnPoint.gridZ]}>
-            <cylinderGeometry args={[0.35,0.35,0.04,32]} />
-            <meshBasicMaterial color="#facc15" />
-          </mesh>
-
-          {stations.map((station) => {
-            const {gridX, gridZ, footprintW, footprintD, rotationDeg} = station;
-            const swapsAxes = rotationDeg === 90 || rotationDeg ===270;
-
-
-          const gridWidth = swapsAxes ? footprintD: footprintW;
-          const gridDepth = swapsAxes ? footprintW: footprintD;
-
-          return(
-            <mesh
-              key={station.instanceId}
-              position={[gridX + gridWidth /2, 0.5, gridZ + gridDepth /2]}
-              rotation={[0, rotationDeg * Math.PI / 180, 0]}
-              >
-                <boxGeometry args ={[footprintW,1,footprintD]} />
-                <meshStandardMaterial color = "#55c2ff" />
-              </mesh>
-          );
-          })}
+          <RoomFloor
+            gridWidth={gridWidth}
+            gridDepth={gridDepth}
+          />
+          <SpawnMarker spawnPoint={spawnPoint} />
+          <StationPlaceholders stations={stations} />
           {avatarUrl && (
             <AvatarErrorBoundary  key={avatarUrl}>
             <Suspense fallback = {<Html center> Dang tai Avatar...</Html>}>
