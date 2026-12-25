@@ -9,6 +9,7 @@ import { useFrame, Canvas } from '@react-three/fiber';
 import defaultLayout from '../../../../../packages/contracts/layout/default-cafe-layout.json';
 import { InstancedMesh, Matrix4, Mesh, Object3D } from 'three';
 import { RoomFloor } from './components/RoomFloor';
+import { RoomWalls } from './components/RoomWalls';
 import { SpawnMarker } from './components/SpawnMarker';
 import { StationPlaceholders } from './components/StationPlaceholders';
 
@@ -301,6 +302,10 @@ export function CafeWorld3DCanvas() {
           <directionalLight position = {[3,5,2]} intensity = {2} />
 
           <RoomFloor
+            gridWidth={gridWidth}
+            gridDepth={gridDepth}
+          />
+          <RoomWalls
             gridWidth={gridWidth}
             gridDepth={gridDepth}
           />
