@@ -5,13 +5,15 @@
 import {Component,Suspense, useEffect,useRef, useState,useLayoutEffect, useMemo} from 'react';
 import type {ReactNode} from 'react';
 import {Html, OrbitControls, useGLTF} from '@react-three/drei';
-import { useFrame, Canvas } from '@react-three/fiber';
+import { useFrame, Canvas} from '@react-three/fiber';
 import defaultLayout from '../../../../../packages/contracts/layout/default-cafe-layout.json';
 import { InstancedMesh, Matrix4, Mesh, Object3D } from 'three';
 import { RoomFloor } from './components/RoomFloor';
 import { RoomWalls } from './components/RoomWalls';
 import { SpawnMarker } from './components/SpawnMarker';
 import { StationPlaceholders } from './components/StationPlaceholders';
+import { FurnitureModel } from './components/FurnitureModel';
+import { PCStation } from './components/PCStation';
 
 const MINIO_AVATAR_URL = 'http://localhost:9000/netverse-assets/kan-12/avatar/avatar-benchmark-static-01.glb';
 const DEFAULT_SCALE = 0.36;
@@ -19,8 +21,14 @@ const {gridWidth, gridDepth, spawnPoint} = defaultLayout;
 const stations = defaultLayout.objects.filter(
   (object) => object.category === 'PC_STATION',
 );
+const firstStation = stations.find(
+  (station) => station.instanceId === 'pc-01',
+);
+const remainingStations = stations.filter(
+  (station) => station.instanceId !== 'pc-01',
+);
 class AvatarErrorBoundary extends Component<
-  { children: ReactNode},
+  { children: ReactNode; fallback?: ReactNode},
   {hasError: boolean}
 >{
   state = {hasError: false};
@@ -30,7 +38,9 @@ class AvatarErrorBoundary extends Component<
 
   render(){
     if(this.state.hasError){
-      return <Html center> Không tỉa được avatar. Hãy kiểm tra URL hoặc MinIO</Html>
+      return this.props.fallback ?? (
+       <Html center> Không tải được avatar. Hãy kiểm tra URL hoặc MinIO</Html>
+    );
     }
 
     return this.props.children;
@@ -189,6 +199,9 @@ export function CafeWorld3DCanvas() {
   const [avatarCount, setAvatarCount] = useState(10);
   const [avatarRenderMode, setAvatarRenderMode] = useState<AvatarRenderMode>('instanced')
   const [modelScale, setModelScale] = useState(DEFAULT_SCALE);
+  const [isFurniture, setIsFurniture] = useState(false);
+  const [deskUrl, setDeskUrl] = useState<string | null>(null);
+  const [chairUrl, setChairUrl] = useState<string | null>(null);
   useEffect(() =>{
     if(!avatarUrl) return;
 
@@ -200,11 +213,75 @@ export function CafeWorld3DCanvas() {
     };
 
   },[avatarUrl]);
+  useEffect(() =>{
+    if(!deskUrl) return;
+
+    return () => {
+      useGLTF.clear(deskUrl);
+      URL.revokeObjectURL(deskUrl);
+    };
+  },[deskUrl]);
+  useEffect(() =>{
+    if(!chairUrl) return;
+
+    return () => {
+      useGLTF.clear(chairUrl);
+      URL.revokeObjectURL(chairUrl);
+    };
+  },[chairUrl]);
   return (
     <section style = {{ minWidth: 0}}>
       <h3> Không gian tiệm Net 3D</h3>
+      <div style={{ marginBottom: 12}}>
+        <h4>Kiểm thử trạm Pc-01</h4>
+        <div>
+          <label>
+            Chon Ban GLB:{" "}
+            <input
+            type ="file"
+            accept=".glb"
+            onChange={(event) => {
+              const file = event.currentTarget.files?.[0];
+
+              if(file) {
+                setDeskUrl(URL.createObjectURL(file));
+              }
+            }}
+            />
+          </label>
+        </div>
+        <div>
+          <label>
+            Chon Ghe GLB:{" "}
+            <input
+            type ="file"
+            accept=".glb"
+            onChange={(event) => {
+              const file = event.currentTarget.files?.[0];
+
+              if(file) {
+                setChairUrl(URL.createObjectURL(file));
+              }
+            }}
+            />
+          </label>
+        </div>
+      </div>
+      <div style = {{ marginBottom: 8 }}>
+        <label>
+          <input
+            type="checkbox"
+            checked={isFurniture}
+            onChange={(event) => {
+              setIsFurniture(event.currentTarget.checked);
+              setAvatarUrl(null);
+            }}
+          />
+          {" "} Chế độ xem trước nội thất
+        </label>
+      </div>
       <label>
-        Chọn avatar GLB
+        {isFurniture ? 'Chọn nội thất GLB' : 'Chọn avatar GLB'}
         <input
         type = "file"
         accept = ".glb"
@@ -310,7 +387,39 @@ export function CafeWorld3DCanvas() {
             gridDepth={gridDepth}
           />
           <SpawnMarker spawnPoint={spawnPoint} />
-          <StationPlaceholders stations={stations} />
+          {firstStation && deskUrl && chairUrl ? (
+            <>
+              <StationPlaceholders stations={remainingStations} />
+
+              <AvatarErrorBoundary
+              key={`${deskUrl}-${chairUrl}`}
+              fallback={
+                <StationPlaceholders stations={[firstStation]} />
+              }
+              >
+                <Suspense
+                fallback={
+                  <StationPlaceholders stations={[firstStation]} />
+                }
+                >
+                  <PCStation
+                    deskUrl={deskUrl}
+                    chairUrl={chairUrl}
+                    position={[
+                      firstStation.gridX + firstStation.footprintW/2,
+                      0,
+                      firstStation.gridZ + firstStation.footprintD/2,
+                    ]}
+                    rotationY={
+                      firstStation.rotationDeg* Math.PI /180
+                    }
+                    />
+                </Suspense>
+              </AvatarErrorBoundary>
+            </>
+          ) : (
+            <StationPlaceholders stations={stations} />
+          )}
           {avatarUrl && (
             <AvatarErrorBoundary  key={avatarUrl}>
             <Suspense fallback = {<Html center> Dang tai Avatar...</Html>}>
@@ -320,10 +429,16 @@ export function CafeWorld3DCanvas() {
                 ): (
                   <InstancedAvatar url={avatarUrl} count={avatarCount} />
                   )
+                ) : isFurniture ? (
+                  <FurnitureModel
+                    url={avatarUrl}
+                    position={[10,0,10]}
+                    scale={modelScale}
+                  />
                 ) : (
                   <LocalAvatar
-                  url={avatarUrl}
-                  scale = {modelScale}
+                    url = {avatarUrl}
+                    scale={modelScale}
                   />
               )}
             </Suspense>
