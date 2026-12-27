@@ -14,6 +14,7 @@ import { SpawnMarker } from './components/SpawnMarker';
 import { StationPlaceholders } from './components/StationPlaceholders';
 import { FurnitureModel } from './components/FurnitureModel';
 import { PCStation } from './components/PCStation';
+import { Player } from './components/Player';
 
 const MINIO_AVATAR_URL = 'http://localhost:9000/netverse-assets/kan-12/avatar/avatar-benchmark-static-01.glb';
 const DEFAULT_SCALE = 0.36;
@@ -203,16 +204,17 @@ export function CafeWorld3DCanvas() {
   const [deskUrl, setDeskUrl] = useState<string | null>(null);
   const [chairUrl, setChairUrl] = useState<string | null>(null);
   useEffect(() =>{
-    if(!avatarUrl) return;
+    if(!avatarUrl || !avatarUrl.startsWith('blob:')){
+       return;
+    }
 
     return () => {
       useGLTF.clear(avatarUrl);
-      if(avatarUrl.startsWith('blob:')){
       URL.revokeObjectURL(avatarUrl);
-      }
     };
 
   },[avatarUrl]);
+
   useEffect(() =>{
     if(!deskUrl) return;
 
@@ -386,7 +388,24 @@ export function CafeWorld3DCanvas() {
             gridWidth={gridWidth}
             gridDepth={gridDepth}
           />
-          <SpawnMarker spawnPoint={spawnPoint} />
+          {avatarUrl ===  null ? (
+            <AvatarErrorBoundary
+              fallback={<SpawnMarker spawnPoint={spawnPoint} />}
+            >
+              <Suspense
+                fallback={<SpawnMarker spawnPoint={spawnPoint} />}
+              >
+                <Player
+                  url={MINIO_AVATAR_URL}
+                  spawnPoint={spawnPoint}
+                  scale={DEFAULT_SCALE}
+                  rotationY={Math.PI}
+                />
+              </Suspense>
+            </AvatarErrorBoundary>
+          ) :(
+            <SpawnMarker spawnPoint={spawnPoint} />
+          )}
           {firstStation && deskUrl && chairUrl ? (
             <>
               <StationPlaceholders stations={remainingStations} />
