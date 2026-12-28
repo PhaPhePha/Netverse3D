@@ -1,8 +1,13 @@
-import { useMemo } from 'react';
+import { useLayoutEffect, useMemo, useRef } from 'react';
 import { useGLTF } from '@react-three/drei';
+import { useFrame } from '@react-three/fiber';
 import { Box3, Vector3 } from 'three';
+import type { Group } from 'three';
+
+import { useKeyboardControls } from '../hooks/useKeyboardControls';
 
 import type { GridPoint } from '../../../../../../packages/contracts/layout/layout-types';
+const MOVE_SPEED = 3;
  type PlayerProps = {
     url: string;
     spawnPoint: GridPoint;
@@ -16,6 +21,12 @@ import type { GridPoint } from '../../../../../../packages/contracts/layout/layo
     rotationY = Math.PI,
   }: PlayerProps) {
     const{ scene} = useGLTF(url);
+
+    const playerRef = useRef<Group>(null);
+
+    const keys = useKeyboardControls();
+
+    const direction = useMemo(() => new Vector3(), []);
      const model = useMemo(() => {
         const clone = scene.clone(true);
 
@@ -35,14 +46,53 @@ import type { GridPoint } from '../../../../../../packages/contracts/layout/layo
 
         return clone;
      }, [scene]);
+     useLayoutEffect(() => {
+            const player = playerRef.current;
 
-     return (
-        <group
-            position={[
+            if(!player) return;
+
+            player.position.set(
                 spawnPoint.gridX,
                 0,
                 spawnPoint.gridZ,
-            ]}
+            );
+        },[spawnPoint.gridX,spawnPoint.gridZ]);
+
+     useFrame((_,delta) =>{
+        const player = playerRef.current;
+
+        if(!player) return;
+
+        const pressedKeys = keys.current;
+
+        if(pressedKeys.size === 0 ) return;
+
+        if(document.querySelector('[role="dialog"][aria-modal="true"]')){
+            pressedKeys.clear();
+            return;
+        }
+
+        const x =
+            Number(pressedKeys.has('KeyD')) - Number(pressedKeys.has('KeyA'));
+        const z =
+            Number(pressedKeys.has('KeyS')) - Number(pressedKeys.has('KeyW'));
+
+            direction.set(x,0,z);
+
+            if(direction.lengthSq() === 0) return;
+
+            direction.normalize();
+
+            const safeDelta = Math.min(delta, 0.1);
+
+            player.position.addScaledVector(
+                direction,
+                MOVE_SPEED * safeDelta,
+            );
+     });
+     return (
+        <group
+            ref={playerRef}
             rotation={[0, rotationY, 0]}
             scale={scale}
             dispose={null}
