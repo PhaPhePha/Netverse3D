@@ -10,9 +10,17 @@ export interface RoomPresenceSnapshot {
 
 type RespValue = string | number | null | RespValue[];
 
+export class RespError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = 'RespError';
+  }
+}
+
 interface ParsedRespResult {
   value: RespValue;
   nextOffset: number;
+  isError?: boolean;
 }
 
 interface ParsedRedisTarget {
@@ -23,7 +31,7 @@ interface ParsedRedisTarget {
 }
 
 // Ma hoa mang lenh Redis theo chuan giao thuc RESP
-function encodeRespCommand(args: string[]): Buffer {
+export function encodeRespCommand(args: string[]): Buffer {
   const parts: string[] = [`*${args.length}\r\n`];
   for (const arg of args) {
     const byteLen = Buffer.byteLength(arg, 'utf8');
@@ -33,16 +41,24 @@ function encodeRespCommand(args: string[]): Buffer {
 }
 
 // Giai ma mot phan hoi RESP tu Buffer, tra null neu chua nhan du byte
-function parseRespValue(buf: Buffer, offset = 0): ParsedRespResult | null {
+export function parseRespValue(buf: Buffer, offset = 0): ParsedRespResult | null {
   if (offset >= buf.length) return null;
   const prefix = String.fromCharCode(buf[offset]);
   const lineEnd = buf.indexOf('\r\n', offset);
   if (lineEnd === -1) return null;
 
-  if (prefix === '+' || prefix === '-') {
+  if (prefix === '+') {
     return {
       value: buf.toString('utf8', offset + 1, lineEnd),
       nextOffset: lineEnd + 2,
+    };
+  }
+
+  if (prefix === '-') {
+    return {
+      value: buf.toString('utf8', offset + 1, lineEnd),
+      nextOffset: lineEnd + 2,
+      isError: true,
     };
   }
 
@@ -88,7 +104,7 @@ function parseRespValue(buf: Buffer, offset = 0): ParsedRespResult | null {
 }
 
 // Tach host, port, password va db tu chuoi REDIS_URL
-function parseRedisUrl(rawUrl: string): ParsedRedisTarget {
+export function parseRedisUrl(rawUrl: string): ParsedRedisTarget {
   try {
     const parsed = new URL(rawUrl);
     const dbText = parsed.pathname.replace('/', '').trim();
@@ -102,6 +118,14 @@ function parseRedisUrl(rawUrl: string): ParsedRedisTarget {
   } catch {
     return { host: 'localhost', port: 6379, password: null, db: 0 };
   }
+}
+
+// Tach cafeId tu key Redis dang seat_lock:{cafeId}:{seatId}
+export function extractCafeIdFromSeatLockKey(key: string): string | null {
+  if (!key.startsWith('seat_lock:')) return null;
+  const parts = key.slice('seat_lock:'.length).split(':');
+  if (parts.length < 2 || !parts[0]) return null;
+  return parts[0];
 }
 
 @Injectable()
@@ -127,11 +151,18 @@ export class RoomPresenceService {
     }
 
     try {
+      const targetIds = new Set(uniqueIds);
       await this.withRedisSocket(async (sendCommand) => {
+        const onlineMap = new Map<string, number>();
         for (const cafeId of uniqueIds) {
-          const onlinePlayers = await this.readOnlinePlayers(sendCommand, cafeId);
-          const occupiedSeats = await this.countSeatLocks(sendCommand, cafeId);
-          result.set(cafeId, { onlinePlayers, occupiedSeats });
+          onlineMap.set(cafeId, await this.readOnlinePlayers(sendCommand, cafeId));
+        }
+        const seatLockCounts = await this.countSeatLocksBatch(sendCommand, targetIds);
+        for (const cafeId of uniqueIds) {
+          result.set(cafeId, {
+            onlinePlayers: onlineMap.get(cafeId) ?? 0,
+            occupiedSeats: seatLockCounts.get(cafeId) ?? 0,
+          });
         }
       });
     } catch (error) {
@@ -174,32 +205,35 @@ export class RoomPresenceService {
     return 0;
   }
 
-  // Dung SCAN non-blocking de dem so ghe dang bi khoa (seat_lock:{cafeId}:*)
-  private async countSeatLocks(
+  // Quet seat_lock:* 1 lan cho ca batch thay vi SCAN rieng tung cafeId
+  // shortcut: gioi han toi da 20 vong SCAN de giu do tre thap khi keyspace lon
+  private async countSeatLocksBatch(
     sendCommand: (args: string[]) => Promise<RespValue>,
-    cafeId: string,
-  ): Promise<number> {
-    const pattern = `seat_lock:${cafeId}:*`;
+    targetIds: Set<string>,
+  ): Promise<Map<string, number>> {
+    const counts = new Map<string, number>();
     const seenKeys = new Set<string>();
     let cursor = '0';
     let loops = 0;
 
     do {
-      const reply = await sendCommand(['SCAN', cursor, 'MATCH', pattern, 'COUNT', '100']);
+      const reply = await sendCommand(['SCAN', cursor, 'MATCH', 'seat_lock:*', 'COUNT', '200']);
       if (!Array.isArray(reply) || reply.length < 2) break;
       cursor = typeof reply[0] === 'string' ? reply[0] : '0';
       const batch = reply[1];
       if (Array.isArray(batch)) {
         for (const key of batch) {
-          if (typeof key === 'string') {
-            seenKeys.add(key);
-          }
+          if (typeof key !== 'string' || seenKeys.has(key)) continue;
+          seenKeys.add(key);
+          const cafeId = extractCafeIdFromSeatLockKey(key);
+          if (!cafeId || !targetIds.has(cafeId)) continue;
+          counts.set(cafeId, (counts.get(cafeId) ?? 0) + 1);
         }
       }
       loops += 1;
-    } while (cursor !== '0' && loops < 10);
+    } while (cursor !== '0' && loops < 20);
 
-    return seenKeys.size;
+    return counts;
   }
 
   // Mo ket noi TCP ngan han toi Redis voi timeout chat de khong lam treo REST API
@@ -241,8 +275,13 @@ export class RoomPresenceService {
         if (!parsed) return;
         buffer = buffer.subarray(parsed.nextOffset);
         const resolveNow = pendingResolve;
+        const rejectNow = pendingReject;
         pendingResolve = null;
         pendingReject = null;
+        if (parsed.isError) {
+          rejectNow?.(new RespError(String(parsed.value ?? 'Redis error')));
+          return;
+        }
         resolveNow(parsed.value);
       });
 

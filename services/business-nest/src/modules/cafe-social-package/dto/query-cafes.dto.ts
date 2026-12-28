@@ -3,6 +3,22 @@ import { ApiPropertyOptional } from '@nestjs/swagger';
 import { Transform, Type } from 'class-transformer';
 import { IsBoolean, IsInt, IsOptional, IsString, Max, MaxLength, Min } from 'class-validator';
 
+// Giu nguyen undefined khi client khong truyen co boolean de default hoat dong dung
+function parseOptionalBoolean(value: unknown): unknown {
+  if (value === undefined || value === null || value === '') {
+    return undefined;
+  }
+  if (typeof value === 'boolean') {
+    return value;
+  }
+  if (typeof value === 'string') {
+    const normalized = value.trim().toLowerCase();
+    if (normalized === 'true' || normalized === '1') return true;
+    if (normalized === 'false' || normalized === '0') return false;
+  }
+  return value;
+}
+
 export class QueryCafesDto {
   @ApiPropertyOptional({
     description: 'Từ khóa tìm theo tên, slug hoặc mô tả tiệm Net',
@@ -18,7 +34,7 @@ export class QueryCafesDto {
     default: false,
   })
   @IsOptional()
-  @Transform(({ value }) => value === true || value === 'true' || value === '1')
+  @Transform(({ value }) => parseOptionalBoolean(value))
   @IsBoolean()
   availableOnly?: boolean;
 
@@ -27,7 +43,7 @@ export class QueryCafesDto {
     default: true,
   })
   @IsOptional()
-  @Transform(({ value }) => value === true || value === 'true' || value === '1')
+  @Transform(({ value }) => parseOptionalBoolean(value))
   @IsBoolean()
   includeClosed?: boolean;
 

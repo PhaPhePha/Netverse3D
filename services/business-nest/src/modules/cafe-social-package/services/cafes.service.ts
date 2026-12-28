@@ -18,7 +18,16 @@ import { RoomPresenceService } from './room-presence.service';
 
 // So ghe mac dinh khop voi default-cafe-layout.json khi tiem chua publish layout rieng
 const DEFAULT_TOTAL_SEATS = 12;
+// shortcut: gioi han so tiem quet Redis khi loc availableOnly de tranh tai qua lon
+const AVAILABLE_FILTER_SCAN_LIMIT = 200;
 const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+
+// Nhan dien loi trung khoa unique (23505) tu PostgreSQL driver error
+function isPgUniqueViolation(error: unknown): boolean {
+  if (!error || typeof error !== 'object') return false;
+  const record = error as { code?: unknown; driverError?: { code?: unknown } };
+  return record.code === '23505' || record.driverError?.code === '23505';
+}
 
 export interface CafeSummaryItem {
   id: string;
@@ -71,13 +80,22 @@ export class CafesService {
 
   // Lay danh sach tiem Net cong khai cho trang Kham pha, ghep onlinePlayers tu Redis va phan trang
   async discoverCafes(query: QueryCafesDto): Promise<ApiSuccessResponse<CafeSummaryItem[]>> {
+    const page = query.page || 1;
+    const limit = query.limit || 12;
     const includeClosed = query.includeClosed ?? true;
     const allowedStatuses: CafeStatus[] = includeClosed ? ['PUBLISHED', 'CLOSED'] : ['PUBLISHED'];
 
     const qb = this.cafeRepository
       .createQueryBuilder('cafe')
-      .leftJoinAndSelect('cafe.owner', 'owner')
-      .where('cafe.status IN (:...statuses)', { statuses: allowedStatuses });
+      .leftJoinAndSelect('cafe.owner', 'owner');
+
+    if (query.availableOnly) {
+      qb.where('cafe.status = :status', { status: 'PUBLISHED' }).andWhere('cafe.isOpen = :isOpen', {
+        isOpen: true,
+      });
+    } else {
+      qb.where('cafe.status IN (:...statuses)', { statuses: allowedStatuses });
+    }
 
     const keyword = query.search?.trim();
     if (keyword) {
@@ -88,17 +106,32 @@ export class CafesService {
     }
 
     qb.orderBy('cafe.createdAt', 'DESC');
-    const cafes = await qb.getMany();
-    const enriched = await this.enrichCafes(cafes);
 
-    const filtered = query.availableOnly
-      ? enriched.filter((item) => item.canJoin)
-      : enriched;
+    if (!query.availableOnly) {
+      const [cafes, totalItems] = await qb
+        .skip((page - 1) * limit)
+        .take(limit)
+        .getManyAndCount();
+      const pagedData = await this.enrichCafes(cafes);
+      const meta: PaginationMeta = {
+        page,
+        limit,
+        totalItems,
+        totalPages: Math.max(1, Math.ceil(totalItems / limit)),
+      };
+      return {
+        success: true,
+        data: pagedData,
+        meta,
+        serverTime: new Date().toISOString(),
+      };
+    }
 
-    const page = query.page || 1;
-    const limit = query.limit || 12;
+    // Khi loc availableOnly phai kiem tra onlinePlayers live tu Redis nen quet tap ung vien co gioi han
+    const candidates = await qb.take(AVAILABLE_FILTER_SCAN_LIMIT).getMany();
+    const enriched = await this.enrichCafes(candidates);
+    const filtered = enriched.filter((item) => item.canJoin);
     const totalItems = filtered.length;
-    const totalPages = Math.max(1, Math.ceil(totalItems / limit));
     const startIndex = (page - 1) * limit;
     const pagedData = filtered.slice(startIndex, startIndex + limit);
 
@@ -106,7 +139,7 @@ export class CafesService {
       page,
       limit,
       totalItems,
-      totalPages,
+      totalPages: Math.max(1, Math.ceil(totalItems / limit)),
     };
 
     return {
@@ -127,9 +160,21 @@ export class CafesService {
     return this.enrichCafes(cafes);
   }
 
-  // Xem chi tiet 1 tiem theo UUID hoac slug
+  // Xem chi tiet 1 tiem cong khai theo UUID hoac slug (khong de lo tiem chua duyet)
   async getCafeByIdOrSlug(idOrSlug: string): Promise<CafeSummaryItem> {
     const cafe = await this.findCafeEntityOrThrow(idOrSlug);
+    if (cafe.status === 'PENDING_APPROVAL') {
+      throw new NotFoundException({
+        code: 'RESOURCE_NOT_FOUND',
+        message: 'Không tìm thấy tiệm Net yêu cầu.',
+      });
+    }
+    if (cafe.status === 'SUSPENDED') {
+      throw new ForbiddenException({
+        code: 'CAFE_SUSPENDED',
+        message: 'Tiệm Net hiện đang bị tạm khóa bởi quản trị viên.',
+      });
+    }
     const [enriched] = await this.enrichCafes([cafe]);
     return enriched;
   }
@@ -150,7 +195,18 @@ export class CafesService {
       isOpen: dto.isOpen ?? true,
     });
 
-    const saved = await this.cafeRepository.save(entity);
+    let saved: CafeEntity;
+    try {
+      saved = await this.cafeRepository.save(entity);
+    } catch (error) {
+      if (isPgUniqueViolation(error)) {
+        throw new ConflictException({
+          code: 'CONFLICT_DUPLICATE',
+          message: `Đường dẫn (slug) "${slug}" đã được sử dụng.`,
+        });
+      }
+      throw error;
+    }
     const reloaded = await this.cafeRepository.findOne({
       where: { id: saved.id },
       relations: ['owner'],
