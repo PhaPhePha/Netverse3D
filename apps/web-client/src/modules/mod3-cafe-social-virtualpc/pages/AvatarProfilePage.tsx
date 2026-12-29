@@ -1,10 +1,15 @@
-// Trang chon anh dai dien ho so va nhan vat 3D (D02 Desktop / M02 Mobile)
+// Trang chon anh dai dien ho so, ten hien thi va preset nhan vat 3D (D02 / M02)
 import { useEffect, useRef, useState, type ChangeEvent } from 'react';
-import { Check, Cuboid, ImagePlus, Trash2, User } from 'lucide-react';
+import { AlertCircle, Check, Cuboid, ImagePlus, Trash2, User } from 'lucide-react';
 import {
   PRESET_3D_AVATARS,
   PRESET_AVATAR_PHOTOS,
 } from '@/modules/mod3-cafe-social-virtualpc/data/mockMod3Data';
+import {
+  extractApiErrorMessage,
+  isAbortError,
+  mod3Api,
+} from '@/modules/mod3-cafe-social-virtualpc/services/mod3Api';
 import {
   Badge,
   Button,
@@ -15,25 +20,88 @@ import {
   CardHeader,
   CardTitle,
   Input,
+  Skeleton,
 } from '@/shared/components/ui';
 import { cn } from '@/shared/lib/cn';
 import { useAuthStore, useUiStore } from '@/shared/stores';
+import type { AvatarPresetDto } from '@/shared/types/contracts';
 
 const MAX_AVATAR_FILE_BYTES = 2 * 1024 * 1024;
 
 export function AvatarProfilePage() {
   const fileInputRef = useRef<HTMLInputElement>(null);
-  const { user, updateAvatar } = useAuthStore();
+  const { user, accessToken, isAuthenticated, updateAvatar } = useAuthStore();
   const addToast = useUiStore((s) => s.addToast);
 
-  const [selectedPhoto, setSelectedPhoto] = useState<string | null>(user?.avatarPhotoUrl ?? null);
-  const [selected3DId, setSelected3DId] = useState<string>(user?.avatarId ?? PRESET_3D_AVATARS[0].id);
+  const isDevMockSession = Boolean(accessToken?.startsWith('dev-mock-jwt-'));
 
-  // Dat lai lua chon dang xem khi doi tai khoan hoac avatar trong store thay doi
+  const [presets, setPresets] = useState<AvatarPresetDto[]>(PRESET_3D_AVATARS);
+  const [isLoadingPresets, setIsLoadingPresets] = useState(true);
+  const [isLoadingProfile, setIsLoadingProfile] = useState(false);
+  const [isSaving, setIsSaving] = useState(false);
+  const [isOfflinePresets, setIsOfflinePresets] = useState(false);
+  const [apiError, setApiError] = useState<string | null>(null);
+
+  const [displayName, setDisplayName] = useState<string>(user?.displayName ?? user?.username ?? '');
+  const [selectedPhoto, setSelectedPhoto] = useState<string | null>(user?.avatarPhotoUrl ?? null);
+  const [selected3DId, setSelected3DId] = useState<string>(
+    user?.avatarId ?? PRESET_3D_AVATARS[0].id,
+  );
+
+  // Dong bo lai state cuc bo khi doi tai khoan trong store
   useEffect(() => {
+    setDisplayName(user?.displayName ?? user?.username ?? '');
     setSelectedPhoto(user?.avatarPhotoUrl ?? null);
     setSelected3DId(user?.avatarId ?? PRESET_3D_AVATARS[0].id);
-  }, [user?.id, user?.avatarId, user?.avatarPhotoUrl]);
+  }, [user?.id, user?.avatarId, user?.avatarPhotoUrl, user?.displayName, user?.username]);
+
+  // Tai danh muc preset avatar cong khai va ho so avatar that (neu khong phai phien DEV)
+  useEffect(() => {
+    const controller = new AbortController();
+    setIsLoadingPresets(true);
+    setIsOfflinePresets(false);
+
+    mod3Api
+      .listAvatarPresets(controller.signal)
+      .then((items) => {
+        if (items.length > 0) {
+          setPresets(items);
+        }
+      })
+      .catch((error: unknown) => {
+        if (isAbortError(error)) return;
+        setPresets(PRESET_3D_AVATARS);
+        setIsOfflinePresets(true);
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) {
+          setIsLoadingPresets(false);
+        }
+      });
+
+    if (isAuthenticated && !isDevMockSession) {
+      setIsLoadingProfile(true);
+      mod3Api
+        .getMyAvatar(controller.signal)
+        .then((profile) => {
+          setSelected3DId(profile.avatarId);
+          setDisplayName(profile.displayName ?? profile.username);
+          updateAvatar(profile.avatarId, undefined, profile.displayName);
+          setApiError(null);
+        })
+        .catch((error: unknown) => {
+          if (isAbortError(error)) return;
+          setApiError(extractApiErrorMessage(error, 'Không thể tải hồ sơ avatar từ máy chủ.'));
+        })
+        .finally(() => {
+          if (!controller.signal.aborted) {
+            setIsLoadingProfile(false);
+          }
+        });
+    }
+
+    return () => controller.abort();
+  }, [isAuthenticated, isDevMockSession, updateAvatar]);
 
   // Kiem tra dinh dang, dung luong va doc anh dai dien nguoi dung tai len
   const handleFileChange = (event: ChangeEvent<HTMLInputElement>) => {
@@ -41,18 +109,26 @@ export function AvatarProfilePage() {
     if (!file) return;
 
     if (!file.type.startsWith('image/')) {
-      addToast({ type: 'error', title: 'Tệp không hợp lệ', description: 'Vui lòng chọn tệp hình ảnh (PNG, JPG, WebP).' });
+      addToast({
+        type: 'error',
+        title: 'Tệp không hợp lệ',
+        description: 'Vui lòng chọn tệp hình ảnh (PNG, JPG, WebP).',
+      });
       event.target.value = '';
       return;
     }
 
     if (file.size > MAX_AVATAR_FILE_BYTES) {
-      addToast({ type: 'error', title: 'Ảnh quá lớn', description: 'Vui lòng chọn ảnh có dung lượng tối đa 2MB.' });
+      addToast({
+        type: 'error',
+        title: 'Ảnh quá lớn',
+        description: 'Vui lòng chọn ảnh có dung lượng tối đa 2MB.',
+      });
       event.target.value = '';
       return;
     }
 
-    // Doc anh thanh data URL de xem truoc ngay; Sprint 2 se doi sang upload len server va luu URL
+    // shortcut: anh ho so tai len tam luu local base64 trong useAuthStore, avatarId va displayName luu PostgreSQL
     const reader = new FileReader();
     reader.onload = () => {
       if (typeof reader.result === 'string') {
@@ -63,37 +139,85 @@ export function AvatarProfilePage() {
     event.target.value = '';
   };
 
-  // Luu lua chon anh ho so va ma nhan vat 3D vao useAuthStore
-  const handleSaveProfile = () => {
-    // Luu y: anh base64 se nam trong localStorage (persist cua useAuthStore) nen moi gioi han 2MB
-    updateAvatar(selected3DId, selectedPhoto);
-    addToast({
-      type: 'success',
-      title: 'Đã lưu hồ sơ Avatar',
-      description: 'Ảnh đại diện và mẫu nhân vật 3D của bạn đã được cập nhật.',
-    });
+  // Luu preset avatar 3D va ten hien thi (goi API that khi dang nhap bang JWT, nguoc lai luu cuc bo DEV)
+  const handleSaveProfile = async () => {
+    const trimmedDisplayName = displayName.trim();
+    if (trimmedDisplayName && trimmedDisplayName.length < 2) {
+      const msg = 'Tên hiển thị cần ít nhất 2 ký tự.';
+      setApiError(msg);
+      addToast({ type: 'error', title: 'Chưa lưu được hồ sơ', description: msg });
+      return;
+    }
+
+    setApiError(null);
+
+    if (!isAuthenticated || isDevMockSession) {
+      updateAvatar(selected3DId, selectedPhoto, trimmedDisplayName || null);
+      addToast({
+        type: 'success',
+        title: 'Đã lưu hồ sơ (chế độ DEV)',
+        description: 'Thay đổi đang được lưu cục bộ trên trình duyệt.',
+      });
+      return;
+    }
+
+    setIsSaving(true);
+    try {
+      const updated = await mod3Api.updateMyAvatar({
+        avatarId: selected3DId,
+        displayName: trimmedDisplayName || undefined,
+      });
+      updateAvatar(updated.avatarId, selectedPhoto, updated.displayName);
+      setDisplayName(updated.displayName ?? updated.username);
+      addToast({
+        type: 'success',
+        title: 'Đã lưu hồ sơ Avatar',
+        description: 'Mẫu nhân vật 3D và tên hiển thị đã được cập nhật.',
+      });
+    } catch (error: unknown) {
+      const msg = extractApiErrorMessage(error, 'Không thể lưu thay đổi hồ sơ lên máy chủ.');
+      setApiError(msg);
+      addToast({ type: 'error', title: 'Không thể lưu hồ sơ', description: msg });
+    } finally {
+      setIsSaving(false);
+    }
   };
 
   const active3DAvatar =
-    PRESET_3D_AVATARS.find((item) => item.id === selected3DId) ?? PRESET_3D_AVATARS[0];
+    presets.find((item) => item.id === selected3DId) ?? presets[0] ?? PRESET_3D_AVATARS[0];
 
   return (
     <div className="mx-auto flex w-full max-w-5xl flex-col gap-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="text-xl font-semibold tracking-tight text-text-primary">
-            Avatar & Hồ sơ
+            Avatar &amp; Hồ sơ
           </h1>
           <p className="mt-1 text-xs text-text-secondary">
-            Chọn ảnh đại diện hồ sơ và mẫu nhân vật sử dụng trong phòng 3D.
+            Chọn ảnh đại diện, tên hiển thị và mẫu nhân vật dùng trong phòng 3D.
           </p>
         </div>
 
-        <Button onClick={handleSaveProfile}>Lưu thay đổi</Button>
+        <Button isLoading={isSaving} disabled={isLoadingProfile} onClick={() => void handleSaveProfile()}>
+          Lưu thay đổi
+        </Button>
       </div>
 
+      {apiError && (
+        <div className="flex items-start gap-2.5 rounded-[12px] border border-danger/35 bg-bg-surface px-4 py-3 text-xs text-text-secondary">
+          <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-danger" />
+          <span>{apiError}</span>
+        </div>
+      )}
+
+      {isOfflinePresets && (
+        <div className="rounded-[12px] border border-border-strong bg-bg-surface px-4 py-2.5 text-xs text-text-secondary">
+          Không kết nối được API danh mục avatar, đang hiển thị bộ mẫu mặc định.
+        </div>
+      )}
+
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
-        {/* Cot trai: Khung chon anh dai dien ho so va thong tin co ban */}
+        {/* Cot trai: Anh dai dien ho so va thong tin tai khoan */}
         <Card>
           <CardHeader>
             <CardTitle>Ảnh đại diện hồ sơ</CardTitle>
@@ -173,60 +297,96 @@ export function AvatarProfilePage() {
               </div>
             </div>
 
-            <div className="grid grid-cols-1 gap-3 border-t border-border pt-4 sm:grid-cols-2">
-              <Input label="Tên hiển thị" value={user?.username ?? 'phucan'} readOnly />
-              <Input label="Email" value={user?.email ?? 'player@netverse3d.local'} readOnly />
+            <div className="flex flex-col gap-3 border-t border-border pt-4">
+              <Input
+                label="Tên hiển thị"
+                value={displayName}
+                onChange={(e) => setDisplayName(e.target.value)}
+                placeholder="Nhập tên hiển thị trong phòng 3D"
+                maxLength={100}
+              />
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <Input label="Tên đăng nhập" value={user?.username ?? 'phucan'} readOnly />
+                <Input label="Email" value={user?.email ?? 'player@netverse3d.local'} readOnly />
+              </div>
             </div>
           </CardContent>
         </Card>
 
-        {/* Cot phai: Khung trong dat cho xem truoc nhan vat 3D va 4 mau chon nhanh */}
+        {/* Cot phai: Xem truoc va danh sach 6 preset nhan vat 3D */}
         <Card className="flex flex-col justify-between">
           <CardHeader>
             <div className="flex items-center justify-between gap-2">
               <CardTitle>Nhân vật trong phòng 3D</CardTitle>
               <Badge variant="accent">{active3DAvatar.name}</Badge>
             </div>
-            <CardDescription>Khung trống đặt chỗ cho model 3D (gắn từ Mod 2 ở Sprint 2).</CardDescription>
+            <CardDescription>
+              Xem trước mẫu nhân vật sẽ hiển thị khi bạn vào phòng 3D.
+            </CardDescription>
           </CardHeader>
 
           <CardContent className="flex flex-col gap-4">
-            <div className="flex min-h-[210px] flex-col items-center justify-center gap-2 rounded-[14px] border border-dashed border-border-strong bg-bg-base/60 p-6 text-center">
-              <div className="flex h-11 w-11 items-center justify-center rounded-[12px] border border-border bg-bg-elevated text-text-secondary">
-                <Cuboid className="h-5 w-5 text-accent" />
+            <div className="flex min-h-[196px] flex-col items-center justify-center gap-2 rounded-[14px] border border-dashed border-border-strong bg-bg-base/60 p-6 text-center">
+              <div
+                className="flex h-12 w-12 items-center justify-center rounded-[14px] border bg-bg-elevated"
+                style={{
+                  borderColor: `${active3DAvatar.accentColor}66`,
+                  boxShadow: `0 0 0 4px ${active3DAvatar.accentColor}1A`,
+                }}
+              >
+                <Cuboid className="h-5 w-5" style={{ color: active3DAvatar.accentColor }} />
               </div>
               <p className="text-sm font-medium text-text-primary">{active3DAvatar.name}</p>
               <p className="text-xs text-text-muted">{active3DAvatar.styleLabel}</p>
             </div>
 
-            <div className="grid grid-cols-2 gap-2.5">
-              {PRESET_3D_AVATARS.map((avatar) => {
-                const isSelected = avatar.id === selected3DId;
-                return (
-                  <button
-                    key={avatar.id}
-                    type="button"
-                    onClick={() => setSelected3DId(avatar.id)}
-                    className={cn(
-                      'flex flex-col items-start gap-0.5 rounded-[10px] border px-3 py-2.5 text-left transition-colors cursor-pointer',
-                      isSelected
-                        ? 'border-accent bg-brand text-text-primary'
-                        : 'border-border bg-bg-elevated/60 text-text-secondary hover:border-border-strong hover:text-text-primary',
-                    )}
-                  >
-                    <span className="text-xs font-medium">{avatar.name}</span>
-                    <span className="text-[11px] text-text-muted">{avatar.styleLabel}</span>
-                  </button>
-                );
-              })}
-            </div>
+            {isLoadingPresets ? (
+              <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3">
+                {Array.from({ length: 6 }).map((_, index) => (
+                  <Skeleton key={index} className="h-16 w-full rounded-[10px]" />
+                ))}
+              </div>
+            ) : (
+              <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3">
+                {presets.map((avatar) => {
+                  const isSelected = avatar.id === selected3DId;
+                  return (
+                    <button
+                      key={avatar.id}
+                      type="button"
+                      onClick={() => setSelected3DId(avatar.id)}
+                      className={cn(
+                        'flex flex-col items-start gap-1 rounded-[10px] border px-3 py-2.5 text-left transition-colors cursor-pointer',
+                        isSelected
+                          ? 'border-accent bg-brand text-text-primary'
+                          : 'border-border bg-bg-elevated/60 text-text-secondary hover:border-border-strong hover:text-text-primary',
+                      )}
+                    >
+                      <span className="flex w-full items-center gap-1.5 text-xs font-medium">
+                        <span
+                          className="h-2 w-2 shrink-0 rounded-full"
+                          style={{ backgroundColor: avatar.accentColor }}
+                          aria-hidden="true"
+                        />
+                        <span className="truncate">{avatar.name}</span>
+                      </span>
+                      <span className="line-clamp-1 text-[11px] text-text-muted">
+                        {avatar.styleLabel}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            )}
           </CardContent>
 
           <CardFooter>
-            <span className="text-xs text-text-muted">Mã nhân vật: {selected3DId}</span>
-            <Button size="sm" onClick={handleSaveProfile}>
-              Áp dụng
-            </Button>
+            <span className="truncate text-xs text-text-muted">
+              Đang chọn: {active3DAvatar.name}
+            </span>
+            <span className="text-xs text-text-muted">
+              {isDevMockSession ? 'Lưu cục bộ (DEV)' : 'Đồng bộ máy chủ'}
+            </span>
           </CardFooter>
         </Card>
       </div>

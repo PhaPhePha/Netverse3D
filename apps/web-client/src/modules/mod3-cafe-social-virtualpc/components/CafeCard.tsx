@@ -1,5 +1,5 @@
 // The tiem Net trong luoi Kham pha: trang thai, suc chua, so ghe trong va nut vao phong 3D
-import { ArrowRight, Monitor, Users } from 'lucide-react';
+import { Monitor, Users } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import {
   Badge,
@@ -16,13 +16,19 @@ import type { CafeSummaryDto } from '@/shared/types/contracts';
 
 function getCafeStatusMeta(cafe: CafeSummaryDto): {
   label: string;
-  variant: 'success' | 'danger' | 'neutral';
+  variant: 'success' | 'danger' | 'warning' | 'neutral';
   canJoin: boolean;
 } {
-  if (cafe.status !== 'PUBLISHED') {
+  if (cafe.status === 'PENDING_APPROVAL') {
+    return { label: 'Chờ duyệt', variant: 'warning', canJoin: false };
+  }
+  if (cafe.status === 'SUSPENDED') {
+    return { label: 'Tạm khóa', variant: 'danger', canJoin: false };
+  }
+  if (cafe.status === 'CLOSED' || !cafe.isOpen) {
     return { label: 'Tạm đóng', variant: 'neutral', canJoin: false };
   }
-  if (cafe.onlinePlayers >= cafe.maxCapacity) {
+  if (!cafe.canJoin || cafe.onlinePlayers >= cafe.maxCapacity) {
     return { label: 'Đầy phòng', variant: 'danger', canJoin: false };
   }
   return { label: 'Đang mở', variant: 'success', canJoin: true };
@@ -39,21 +45,28 @@ export function CafeCard({ cafe }: { cafe: CafeSummaryDto }) {
 
   return (
     <Card
-      key={cafe.id}
       variant={statusMeta.canJoin ? 'default' : 'dashed'}
       className="flex flex-col justify-between overflow-hidden hover:border-border-strong"
     >
-      {/* Thanh nhan dau the gon de phan tach thi giac giua cac tiem */}
-      <div className="flex items-center justify-between border-b border-border bg-bg-base/55 px-5 py-2.5">
-        <span className="font-mono text-[11px] text-text-muted">#{cafe.id}</span>
-        <Badge variant={statusMeta.variant} dot>
-          {statusMeta.label}
-        </Badge>
-      </div>
+      {cafe.thumbnailUrl && (
+        <img
+          src={cafe.thumbnailUrl}
+          alt={cafe.name}
+          className="h-28 w-full border-b border-border object-cover"
+          loading="lazy"
+        />
+      )}
 
-      <CardHeader className="pt-4">
-        <CardTitle className="truncate">{cafe.name}</CardTitle>
-        <CardDescription className="line-clamp-2">{cafe.description}</CardDescription>
+      <CardHeader className="pb-3">
+        <div className="flex items-start justify-between gap-2">
+          <CardTitle className="truncate">{cafe.name}</CardTitle>
+          <Badge variant={statusMeta.variant} dot className="shrink-0">
+            {statusMeta.label}
+          </Badge>
+        </div>
+        <CardDescription className="line-clamp-2">
+          {cafe.description || 'Chưa có mô tả cho tiệm Net này.'}
+        </CardDescription>
       </CardHeader>
 
       <CardContent className="flex flex-col gap-3 pt-0">
@@ -68,7 +81,7 @@ export function CafeCard({ cafe }: { cafe: CafeSummaryDto }) {
           </span>
         </div>
 
-        {/* Thanh ty le lap day phong manh */}
+        {/* Thanh ty le lap day phong */}
         <div className="h-1.5 w-full overflow-hidden rounded-full bg-bg-elevated">
           <div
             className={cn(
@@ -85,12 +98,11 @@ export function CafeCard({ cafe }: { cafe: CafeSummaryDto }) {
       </CardContent>
 
       <CardFooter>
-        <span className="text-xs text-text-muted">Chủ tiệm: @{cafe.ownerUsername}</span>
+        <span className="truncate text-xs text-text-muted">@{cafe.ownerUsername}</span>
         <Button
           size="sm"
           disabled={!statusMeta.canJoin}
-          rightIcon={<ArrowRight className="h-3.5 w-3.5" />}
-          onClick={() => navigate(`/room/${cafe.id}`)}
+          onClick={() => navigate(`/room/${cafe.slug || cafe.id}`)}
         >
           {statusMeta.canJoin ? 'Vào phòng 3D' : statusMeta.label}
         </Button>

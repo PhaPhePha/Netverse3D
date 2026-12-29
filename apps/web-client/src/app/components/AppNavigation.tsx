@@ -1,30 +1,31 @@
 // Thanh dieu huong dung chung: IconRail cho Desktop va BottomNav cho Mobile
 import {
+  BarChart2,
   Bot,
-  Compass,
   CreditCard,
+  Home,
   LogIn,
   LogOut,
   Monitor,
+  Settings,
   Shield,
-  Store,
   UserCircle2,
   Users,
 } from 'lucide-react';
 import { NavLink, useNavigate } from 'react-router-dom';
-import { useAuthStore } from '@/shared/stores';
+import { useAuthStore, useUiStore } from '@/shared/stores';
 import { cn } from '@/shared/lib/cn';
 
 interface NavItem {
   to: string;
   label: string;
-  icon: typeof Compass;
+  icon: typeof Home;
   end?: boolean;
 }
 
 // Danh sach dieu huong chinh cua nguoi choi
 const PRIMARY_NAV_ITEMS: NavItem[] = [
-  { to: '/', label: 'Khám phá', icon: Compass, end: true },
+  { to: '/', label: 'Khám phá', icon: Home, end: true },
   { to: '/room/demo', label: 'Phòng 3D', icon: Monitor },
   { to: '/avatar', label: 'Avatar', icon: UserCircle2 },
   { to: '/social', label: 'Bạn bè', icon: Users },
@@ -34,7 +35,7 @@ const PRIMARY_NAV_ITEMS: NavItem[] = [
 
 // Danh sach gon cho thanh dieu huong day Mobile (toi da 5 muc de de cham)
 const MOBILE_NAV_ITEMS: NavItem[] = [
-  { to: '/', label: 'Khám phá', icon: Compass, end: true },
+  { to: '/', label: 'Khám phá', icon: Home, end: true },
   { to: '/room/demo', label: 'Phòng 3D', icon: Monitor },
   { to: '/avatar', label: 'Avatar', icon: UserCircle2 },
   { to: '/social', label: 'Bạn bè', icon: Users },
@@ -44,9 +45,20 @@ const MOBILE_NAV_ITEMS: NavItem[] = [
 export function DesktopIconRail() {
   const navigate = useNavigate();
   const { isAuthenticated, user, logout } = useAuthStore();
+  const { graphicsQuality, toggleGraphicsQuality, addToast } = useUiStore();
 
   const canAccessOwner = user?.role === 'OWNER' || user?.role === 'ADMIN';
   const canAccessAdmin = user?.role === 'ADMIN';
+
+  const handleToggleGraphics = () => {
+    const nextLabel = graphicsQuality === 'high' ? 'Thấp' : 'Cao';
+    toggleGraphicsQuality();
+    addToast({
+      type: 'info',
+      title: 'Đồ họa 3D',
+      description: `Đã chuyển mức đồ họa 3D sang ${nextLabel}.`,
+    });
+  };
 
   const handleAuthAction = () => {
     if (isAuthenticated) {
@@ -57,16 +69,24 @@ export function DesktopIconRail() {
     navigate('/login');
   };
 
+  const navLinkClass = ({ isActive }: { isActive: boolean }) =>
+    cn(
+      'flex h-10 w-10 items-center justify-center rounded-[10px] border transition-colors',
+      isActive
+        ? 'border-accent bg-[#191A24] text-accent'
+        : 'border-transparent text-text-secondary hover:bg-bg-elevated hover:text-text-primary',
+    );
+
   return (
     <aside className="hidden md:flex w-[68px] shrink-0 flex-col items-center justify-between border-r border-border bg-bg-surface py-4">
       <div className="flex flex-col items-center gap-4">
-        {/* Logo rut gon ve trang chu */}
+        {/* Logo N3 dong bo voi thanh IconRail tren Figma */}
         <NavLink
           to="/"
           title="Netverse3D"
-          className="flex h-10 w-10 items-center justify-center rounded-[12px] border border-border-strong bg-brand text-xs font-bold tracking-tight text-text-primary transition-colors hover:border-accent"
+          className="flex h-10 w-10 items-center justify-center rounded-[11px] border border-accent bg-bg-elevated text-sm font-bold tracking-tight text-text-primary transition-colors hover:bg-brand"
         >
-          N3D
+          N3
         </NavLink>
 
         {/* Cac muc dieu huong chinh */}
@@ -80,14 +100,7 @@ export function DesktopIconRail() {
                 end={item.end}
                 title={item.label}
                 aria-label={item.label}
-                className={({ isActive }) =>
-                  cn(
-                    'flex h-10 w-10 items-center justify-center rounded-[10px] transition-colors',
-                    isActive
-                      ? 'bg-brand text-accent border border-border-strong'
-                      : 'text-text-secondary hover:bg-bg-elevated hover:text-text-primary',
-                  )
-                }
+                className={navLinkClass}
               >
                 <Icon className="h-[18px] w-[18px]" />
               </NavLink>
@@ -103,16 +116,9 @@ export function DesktopIconRail() {
                 to="/owner"
                 title="Quản lý Chủ tiệm"
                 aria-label="Quản lý Chủ tiệm"
-                className={({ isActive }) =>
-                  cn(
-                    'flex h-10 w-10 items-center justify-center rounded-[10px] transition-colors',
-                    isActive
-                      ? 'bg-brand text-accent border border-border-strong'
-                      : 'text-text-secondary hover:bg-bg-elevated hover:text-text-primary',
-                  )
-                }
+                className={navLinkClass}
               >
-                <Store className="h-[18px] w-[18px]" />
+                <BarChart2 className="h-[18px] w-[18px]" />
               </NavLink>
             )}
 
@@ -121,14 +127,7 @@ export function DesktopIconRail() {
                 to="/admin"
                 title="Quản trị Admin"
                 aria-label="Quản trị Admin"
-                className={({ isActive }) =>
-                  cn(
-                    'flex h-10 w-10 items-center justify-center rounded-[10px] transition-colors',
-                    isActive
-                      ? 'bg-brand text-accent border border-border-strong'
-                      : 'text-text-secondary hover:bg-bg-elevated hover:text-text-primary',
-                  )
-                }
+                className={navLinkClass}
               >
                 <Shield className="h-[18px] w-[18px]" />
               </NavLink>
@@ -137,21 +136,37 @@ export function DesktopIconRail() {
         )}
       </div>
 
-      {/* Nut dang nhap hoac dang xuat o day IconRail */}
-      <button
-        type="button"
-        onClick={handleAuthAction}
-        title={isAuthenticated ? 'Đăng xuất' : 'Đăng nhập'}
-        aria-label={isAuthenticated ? 'Đăng xuất' : 'Đăng nhập'}
-        className={cn(
-          'flex h-10 w-10 items-center justify-center rounded-[10px] transition-colors cursor-pointer',
-          isAuthenticated
-            ? 'text-text-secondary hover:bg-danger/10 hover:text-danger'
-            : 'text-text-secondary hover:bg-bg-elevated hover:text-text-primary',
-        )}
-      >
-        {isAuthenticated ? <LogOut className="h-[18px] w-[18px]" /> : <LogIn className="h-[18px] w-[18px]" />}
-      </button>
+      {/* Nhom nut cai dat do hoa va dang nhap/dang xuat o day IconRail */}
+      <div className="flex flex-col items-center gap-2">
+        <button
+          type="button"
+          onClick={handleToggleGraphics}
+          title={`Đồ họa 3D: ${graphicsQuality === 'high' ? 'Cao' : 'Thấp'}`}
+          aria-label={`Chuyển mức đồ họa 3D (hiện tại: ${graphicsQuality === 'high' ? 'Cao' : 'Thấp'})`}
+          className="flex h-10 w-10 items-center justify-center rounded-[10px] text-text-secondary transition-colors hover:bg-bg-elevated hover:text-text-primary cursor-pointer"
+        >
+          <Settings className="h-[18px] w-[18px]" />
+        </button>
+
+        <button
+          type="button"
+          onClick={handleAuthAction}
+          title={isAuthenticated ? 'Đăng xuất' : 'Đăng nhập'}
+          aria-label={isAuthenticated ? 'Đăng xuất' : 'Đăng nhập'}
+          className={cn(
+            'flex h-10 w-10 items-center justify-center rounded-[10px] transition-colors cursor-pointer',
+            isAuthenticated
+              ? 'text-danger hover:bg-danger/10'
+              : 'text-text-secondary hover:bg-bg-elevated hover:text-text-primary',
+          )}
+        >
+          {isAuthenticated ? (
+            <LogOut className="h-[18px] w-[18px]" />
+          ) : (
+            <LogIn className="h-[18px] w-[18px]" />
+          )}
+        </button>
+      </div>
     </aside>
   );
 }

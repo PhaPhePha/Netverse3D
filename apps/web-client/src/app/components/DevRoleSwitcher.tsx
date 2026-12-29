@@ -34,7 +34,7 @@ function DevRoleSwitcherBar() {
   };
 
   return (
-    <div className="fixed bottom-20 left-3 z-40 md:bottom-4 md:left-[84px]">
+    <div className="fixed bottom-20 right-3 z-40 flex flex-col items-end md:bottom-16 md:right-4">
       {expanded && (
         <div className="mb-2 flex items-center gap-1 rounded-[12px] border border-border-strong bg-bg-surface p-1.5 shadow-xl">
           {ROLE_OPTIONS.map((option) => {
