@@ -1,16 +1,14 @@
-// Du lieu mau cho giao dien Mod 3 trong Sprint 1 (se thay bang API o Sprint 2)
-import type { CafeSummaryDto, RentalPackageDto } from '@/shared/types/contracts';
+// Du lieu mau cho giao dien Mod 3 (dung lam fallback khi chua ket noi API)
+import type {
+  AvatarPresetDto,
+  CafeSummaryDto,
+  RentalPackageDto,
+} from '@/shared/types/contracts';
 
 export interface PresetAvatarPhoto {
   id: string;
   label: string;
   url: string;
-}
-
-export interface Preset3DAvatar {
-  id: string;
-  name: string;
-  styleLabel: string;
 }
 
 export interface FriendItem {
@@ -51,75 +49,93 @@ function makePresetSvg(bg: string, accent: string, monogram: string): string {
 export const MOCK_CAFES: CafeSummaryDto[] = [
   {
     id: 'cyberzone-q1',
+    slug: 'cyberzone-q1',
     name: 'CyberZone Quận 1',
     ownerId: 'owner-01',
     ownerUsername: 'owner01',
     description: 'Phòng máy cấu hình cao, không gian tối giản, có khu góc yên tĩnh dùng trợ lý AI.',
     status: 'PUBLISHED',
+    isOpen: true,
     onlinePlayers: 42,
     maxCapacity: 100,
     totalSeats: 40,
     occupiedSeats: 26,
+    canJoin: true,
   },
   {
     id: 'nexus-hub',
+    slug: 'nexus-hub',
     name: 'Nexus Gaming Hub',
     ownerId: 'owner-02',
     ownerUsername: 'minhkhoa',
     description: 'Khu vực máy nhóm 5 người, phòng chat sôi động và nhiều gói thuê linh hoạt.',
     status: 'PUBLISHED',
+    isOpen: true,
     onlinePlayers: 68,
     maxCapacity: 100,
     totalSeats: 50,
     occupiedSeats: 41,
+    canJoin: true,
   },
   {
     id: 'nightowl-cafe',
+    slug: 'nightowl-cafe',
     name: 'NightOwl 24/7',
     ownerId: 'owner-03',
     ownerUsername: 'thanhdat',
     description: 'Tiệm mở xuyên đêm, chuyên gói dài giờ và giao lưu mini-game 2D.',
     status: 'PUBLISHED',
+    isOpen: true,
     onlinePlayers: 100,
     maxCapacity: 100,
     totalSeats: 32,
     occupiedSeats: 32,
+    canJoin: false,
   },
   {
     id: 'indigo-lounge',
+    slug: 'indigo-lounge',
     name: 'Indigo Study & Net',
     ownerId: 'owner-04',
     ownerUsername: 'hoangnam',
     description: 'Không gian học tập kết hợp máy ảo tích hợp hỏi đáp AI và giọng đọc tiếng Việt.',
     status: 'PUBLISHED',
+    isOpen: true,
     onlinePlayers: 19,
     maxCapacity: 80,
     totalSeats: 30,
     occupiedSeats: 11,
+    canJoin: true,
   },
   {
     id: 'pixel-station',
+    slug: 'pixel-station',
     name: 'Pixel Station Thủ Đức',
     ownerId: 'owner-05',
     ownerUsername: 'quanghuy',
     description: 'Phòng máy gần làng đại học, phù hợp lập đội giao lưu cuối tuần.',
     status: 'PUBLISHED',
+    isOpen: true,
     onlinePlayers: 54,
     maxCapacity: 100,
     totalSeats: 48,
     occupiedSeats: 33,
+    canJoin: true,
   },
   {
     id: 'orbit-arena',
+    slug: 'orbit-arena',
     name: 'Orbit Arena (Bảo trì)',
     ownerId: 'owner-06',
     ownerUsername: 'duykhanh',
     description: 'Đang cập nhật mặt bằng tiệm 3D mới qua World Builder.',
     status: 'CLOSED',
+    isOpen: false,
     onlinePlayers: 0,
     maxCapacity: 60,
     totalSeats: 24,
     occupiedSeats: 0,
+    canJoin: false,
   },
 ];
 
@@ -133,12 +149,56 @@ export const PRESET_AVATAR_PHOTOS: PresetAvatarPhoto[] = [
   { id: 'photo-06', label: 'Coral', url: makePresetSvg('#24171A', '#F87171', 'N6') },
 ];
 
-// 4 mau nhan vat 3D dung chung cho khung xem truoc
-export const PRESET_3D_AVATARS: Preset3DAvatar[] = [
-  { id: 'avatar_cyber_01', name: 'Cyber Runner', styleLabel: 'Áo khoác tối màu' },
-  { id: 'avatar_street_02', name: 'Street Casual', styleLabel: 'Phong cách sinh viên' },
-  { id: 'avatar_tech_03', name: 'Tech Hoodie', styleLabel: 'Tai nghe Gaming' },
-  { id: 'avatar_owner_06', name: 'Cafe Host', styleLabel: 'Đồng phục quản lý' },
+// 6 mau nhan vat 3D khop danh sach preset cua backend cafe-social-package
+export const PRESET_3D_AVATARS: AvatarPresetDto[] = [
+  {
+    id: 'avatar-default-01',
+    name: 'Classic Player',
+    styleLabel: 'Trang phục mặc định',
+    accentColor: '#7B8CFF',
+    modelKey: 'avatars/classic_player.glb',
+    isDefault: true,
+  },
+  {
+    id: 'avatar_cyber_01',
+    name: 'Cyber Runner',
+    styleLabel: 'Áo khoác tối màu',
+    accentColor: '#7B8CFF',
+    modelKey: 'avatars/cyber_runner.glb',
+    isDefault: false,
+  },
+  {
+    id: 'avatar_street_02',
+    name: 'Street Casual',
+    styleLabel: 'Phong cách sinh viên',
+    accentColor: '#34D399',
+    modelKey: 'avatars/street_casual.glb',
+    isDefault: false,
+  },
+  {
+    id: 'avatar_tech_03',
+    name: 'Tech Hoodie',
+    styleLabel: 'Tai nghe Gaming',
+    accentColor: '#A78BFA',
+    modelKey: 'avatars/tech_hoodie.glb',
+    isDefault: false,
+  },
+  {
+    id: 'avatar_retro_05',
+    name: 'Night Gamer',
+    styleLabel: 'Phong cách tối giản',
+    accentColor: '#FBBF24',
+    modelKey: 'avatars/night_gamer.glb',
+    isDefault: false,
+  },
+  {
+    id: 'avatar_owner_06',
+    name: 'Cafe Host',
+    styleLabel: 'Đồng phục quản lý',
+    accentColor: '#CBD5E1',
+    modelKey: 'avatars/cafe_host.glb',
+    isDefault: false,
+  },
 ];
 
 // Danh sach ban be mau

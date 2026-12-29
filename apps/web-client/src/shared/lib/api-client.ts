@@ -72,6 +72,11 @@ function isApiEnvelope(value: unknown): value is ApiResponse<unknown> {
   return typeof value === 'object' && value !== null && 'success' in value;
 }
 
+// Kiem tra loi do huy request bang AbortController de tranh bao loi mang gia
+export function isAbortError(error: unknown): boolean {
+  return error instanceof DOMException && error.name === 'AbortError';
+}
+
 // Ham gui request chung: dinh kem Bearer token, xu ly JSON/FormData va bat loi mang
 export async function apiRequest<T>(
   path: string,
@@ -107,7 +112,10 @@ export async function apiRequest<T>(
       headers,
       body: preparedBody,
     });
-  } catch {
+  } catch (err) {
+    if (isAbortError(err)) {
+      throw err;
+    }
     const networkErr = new ApiClientError({
       status: 0,
       code: 'INTERNAL_ERROR',

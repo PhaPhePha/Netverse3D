@@ -13,7 +13,11 @@ export interface AuthState {
     accessToken: string;
     refreshToken?: string | null;
   }) => void;
-  updateAvatar: (avatarId: string, avatarPhotoUrl?: string | null) => void;
+  updateAvatar: (
+    avatarId: string,
+    avatarPhotoUrl?: string | null,
+    displayName?: string | null,
+  ) => void;
   logout: () => void;
   // Chi dung khi chay dev de chuyen vai tro test giao dien va phan quyen
   setDevMockRole: (role: UserRole | null) => void;
@@ -25,6 +29,7 @@ const DEV_MOCK_USERS: Record<UserRole, AuthUser> = {
     id: 'dev-player-001',
     username: 'phucan',
     email: 'player@netverse3d.local',
+    displayName: 'Phúc An',
     role: 'PLAYER',
     avatarId: 'avatar_cyber_01',
     avatarPhotoUrl: null,
@@ -33,6 +38,7 @@ const DEV_MOCK_USERS: Record<UserRole, AuthUser> = {
     id: 'dev-owner-001',
     username: 'owner01',
     email: 'owner@netverse3d.local',
+    displayName: 'Chủ tiệm 01',
     role: 'OWNER',
     avatarId: 'avatar_owner_06',
     avatarPhotoUrl: null,
@@ -41,6 +47,7 @@ const DEV_MOCK_USERS: Record<UserRole, AuthUser> = {
     id: 'dev-admin-001',
     username: 'quochuy',
     email: 'admin@netverse3d.local',
+    displayName: 'Quốc Huy',
     role: 'ADMIN',
     avatarId: 'avatar_cyber_01',
     avatarPhotoUrl: null,
@@ -64,8 +71,8 @@ export const useAuthStore = create<AuthState>()(
           isAuthenticated: Boolean(user && accessToken),
         }),
 
-      // Cap nhat ma nhan vat 3D va anh dai dien ho so cua nguoi dung
-      updateAvatar: (avatarId, avatarPhotoUrl) =>
+      // Cap nhat ma nhan vat 3D, anh dai dien ho so va ten hien thi cua nguoi dung
+      updateAvatar: (avatarId, avatarPhotoUrl, displayName) =>
         set((state) => {
           if (!state.user) return state;
           return {
@@ -74,6 +81,7 @@ export const useAuthStore = create<AuthState>()(
               avatarId,
               avatarPhotoUrl:
                 avatarPhotoUrl !== undefined ? avatarPhotoUrl : state.user.avatarPhotoUrl,
+              displayName: displayName !== undefined ? displayName : state.user.displayName,
             },
           };
         }),

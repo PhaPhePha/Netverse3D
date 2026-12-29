@@ -19,6 +19,7 @@ export interface AuthUser {
   id: string;
   username: string;
   email: string;
+  displayName?: string | null;
   role: UserRole;
   avatarId: string;
   avatarPhotoUrl?: string | null;
@@ -85,21 +86,83 @@ export interface ApiErrorResponse {
 
 export type ApiResponse<T> = ApiSuccessResponse<T> | ApiErrorResponse;
 
+// Kieu du lieu preset avatar 3D va ho so avatar cua nguoi dung (Mod 3)
+export interface AvatarPresetDto {
+  id: string;
+  name: string;
+  styleLabel: string;
+  accentColor: string;
+  modelKey: string;
+  isDefault: boolean;
+}
+
+export interface UserAvatarProfileDto {
+  userId: string;
+  username: string;
+  email: string;
+  displayName: string | null;
+  role: UserRole;
+  avatarId: string;
+  preset: AvatarPresetDto;
+  updatedAt: string;
+}
+
+export interface UpdateAvatarPayload {
+  avatarId: string;
+  displayName?: string;
+}
+
 // Kieu du lieu tiem Net va goi thue may ao
 export type CafeStatus = 'PENDING_APPROVAL' | 'PUBLISHED' | 'CLOSED' | 'SUSPENDED';
 
 export interface CafeSummaryDto {
   id: string;
+  slug: string;
   name: string;
   ownerId: string;
   ownerUsername: string;
   description: string;
   thumbnailUrl?: string;
   status: CafeStatus;
+  isOpen: boolean;
   onlinePlayers: number;
   maxCapacity: number;
   totalSeats: number;
   occupiedSeats: number;
+  canJoin: boolean;
+  createdAt?: string;
+  updatedAt?: string;
+}
+
+export interface QueryCafesParams {
+  search?: string;
+  availableOnly?: boolean;
+  includeClosed?: boolean;
+  page?: number;
+  limit?: number;
+}
+
+export interface CreateCafePayload {
+  name: string;
+  slug?: string;
+  description?: string;
+  thumbnailUrl?: string;
+  maxCapacity?: number;
+  isOpen?: boolean;
+}
+
+export interface UpdateCafePayload {
+  name?: string;
+  description?: string;
+  thumbnailUrl?: string;
+  maxCapacity?: number;
+  isOpen?: boolean;
+}
+
+export interface DeleteCafeResultDto {
+  deleted: true;
+  id: string;
+  slug: string;
 }
 
 export interface RentalPackageDto {
