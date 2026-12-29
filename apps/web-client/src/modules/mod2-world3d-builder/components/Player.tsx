@@ -5,6 +5,7 @@ import { Box3, Vector3 } from 'three';
 import type { Group } from 'three';
 
 import { useKeyboardControls } from '../hooks/useKeyboardControls';
+import { PlayerCamera } from './PlayerCamera';
 
 import type { GridPoint } from '../../../../../../packages/contracts/layout/layout-types';
 const MOVE_SPEED = 3;
@@ -23,6 +24,7 @@ const MOVE_SPEED = 3;
     const{ scene} = useGLTF(url);
 
     const playerRef = useRef<Group>(null);
+    const cameraYaw = useRef(0);
 
     const keys = useKeyboardControls();
 
@@ -77,11 +79,22 @@ const MOVE_SPEED = 3;
         const z =
             Number(pressedKeys.has('KeyS')) - Number(pressedKeys.has('KeyW'));
 
-            direction.set(x,0,z);
+            const yaw = cameraYaw.current;
 
-            if(direction.lengthSq() === 0) return;
+            const sin = Math.sin(yaw);
+            const cos = Math.cos(yaw);
+
+            direction.set(
+                x * cos - z * sin,
+                0,
+                x * sin + z * cos,
+            );
+
+            if( direction.lengthSq() === 0) return;
 
             direction.normalize();
+
+            player.rotation.y = Math.atan2(direction.x, direction.z);
 
             const safeDelta = Math.min(delta, 0.1);
 
@@ -89,15 +102,21 @@ const MOVE_SPEED = 3;
                 direction,
                 MOVE_SPEED * safeDelta,
             );
-     });
+     }, -1);
      return (
-        <group
-            ref={playerRef}
-            rotation={[0, rotationY, 0]}
-            scale={scale}
-            dispose={null}
-        >
-            <primitive object={model} />
-        </group>
+        <>
+            <group
+                ref={playerRef}
+                rotation={[0, rotationY, 0]}
+                scale={scale}
+                dispose={null}
+                >
+                <primitive object={model} />
+            </group>
+            <PlayerCamera
+            playerRef={playerRef}
+            cameraYaw={cameraYaw}
+            />
+        </>
      );
   }

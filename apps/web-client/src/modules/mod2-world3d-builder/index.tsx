@@ -463,7 +463,12 @@ export function CafeWorld3DCanvas() {
             </Suspense>
             </AvatarErrorBoundary>
           )}
-          <OrbitControls target={[gridWidth /2, 0, gridDepth /2]} enableDamping />
+          {avatarUrl !== null && (
+            <OrbitControls
+              target={[gridWidth / 2, 0, gridDepth / 2]}
+              enableDamping
+            />
+          )}
           <PerformanceMonitor onSample = {setrenderStats}/>
         </Canvas>
       </div>
