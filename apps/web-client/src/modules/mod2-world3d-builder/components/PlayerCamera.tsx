@@ -7,20 +7,67 @@ import type {
     Group,
     PerspectiveCamera as ThreePerspectiveCamera,
 } from 'three';
+import { PLAYER_RADIUS } from '../utils/collision';
 
 const CAMERA_HEIGHT = 2.5;
 const CAMERA_DISTANCE = 1.8;
 const LOOK_HEIGHT = 1.0;
 const FOLLOW_SPEED = 8;
 const MOUSE_SENSITIVITY = 0.005;
+const CAMERA_WALL_MARGIN = 0.2;
+function getSafeCameraDistance(
+    target: Vector3,
+    directionX: number,
+    directionZ: number,
+    gridWidth: number,
+    gridDepth: number,
+): number {
+    let distance = CAMERA_DISTANCE;
 
+    if(directionX > 0) {
+        distance = Math.min(
+            distance,
+            (gridWidth - CAMERA_WALL_MARGIN - target.x)
+                / directionX,
+        );
+    }
+
+    if(directionX < 0) {
+        distance = Math.min(
+            distance,
+            (CAMERA_WALL_MARGIN - target.x)
+                / directionX,
+        );
+    }
+
+    if(directionZ > 0) {
+        distance = Math.min(
+            distance,
+            (gridDepth - CAMERA_WALL_MARGIN - target.z)
+                / directionZ,
+        );
+    }
+
+    if(directionZ < 0) {
+        distance = Math.min(
+            distance,
+            (CAMERA_WALL_MARGIN - target.z)
+                / directionZ,
+        );
+    }
+    return Math.max(0, distance);
+}
 type PlayerCameraProps = {
     playerRef: RefObject<Group | null>;
-    cameraYaw: MutableRefObject<number>
+    cameraYaw: MutableRefObject<number>;
+    gridWidth: number;
+    gridDepth: number;
 };
 export function PlayerCamera({
     playerRef,
     cameraYaw,
+    gridWidth,
+    gridDepth,
 }: PlayerCameraProps) {
     const cameraRef = useRef<ThreePerspectiveCamera>(null);
 
@@ -88,7 +135,10 @@ export function PlayerCamera({
         cameraPosition.set(
             player.position.x,
             player.position.y + LOOK_HEIGHT,
-            player.position.z,
+            Math.min(
+                player.position.z,
+                gridDepth - PLAYER_RADIUS,
+            )
         );
 
         if(!initialized.current){
@@ -99,11 +149,20 @@ export function PlayerCamera({
 
             lookTarget.lerp(cameraPosition, alpha);
         }
+        const directionX = -sin;
+        const directionZ = cos;
 
+        const safeDistance = getSafeCameraDistance(
+            lookTarget,
+            directionX,
+            directionZ,
+            gridWidth,
+            gridDepth,
+        );
         camera.position.set(
-            lookTarget.x - sin * CAMERA_DISTANCE,
+            lookTarget.x + directionX * safeDistance,
             lookTarget.y + CAMERA_HEIGHT - LOOK_HEIGHT,
-            lookTarget.z + cos * CAMERA_DISTANCE,
+            lookTarget.z + directionZ * safeDistance,
         );
         camera.lookAt(lookTarget);
     });

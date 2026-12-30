@@ -15,6 +15,7 @@ import { StationPlaceholders } from './components/StationPlaceholders';
 import { FurnitureModel } from './components/FurnitureModel';
 import { PCStation } from './components/PCStation';
 import { Player } from './components/Player';
+import { createStationBounds } from './utils/collision';
 
 const MINIO_AVATAR_URL = 'http://localhost:9000/netverse-assets/kan-12/avatar/avatar-benchmark-static-01.glb';
 const DEFAULT_SCALE = 0.36;
@@ -22,6 +23,7 @@ const {gridWidth, gridDepth, spawnPoint} = defaultLayout;
 const stations = defaultLayout.objects.filter(
   (object) => object.category === 'PC_STATION',
 );
+const stationBounds = stations.map(createStationBounds);
 const firstStation = stations.find(
   (station) => station.instanceId === 'pc-01',
 );
@@ -398,6 +400,9 @@ export function CafeWorld3DCanvas() {
                 <Player
                   url={MINIO_AVATAR_URL}
                   spawnPoint={spawnPoint}
+                  gridWidth={gridWidth}
+                  gridDepth={gridDepth}
+                  stationBounds={stationBounds}
                   scale={DEFAULT_SCALE}
                   rotationY={Math.PI}
                 />

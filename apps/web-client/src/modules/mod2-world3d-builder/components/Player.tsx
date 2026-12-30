@@ -6,18 +6,30 @@ import type { Group } from 'three';
 
 import { useKeyboardControls } from '../hooks/useKeyboardControls';
 import { PlayerCamera } from './PlayerCamera';
+import {
+    resolveWallCollision,
+    collidesWithStation,
+    type StationBounds,
+} from '../utils/collision';
 
 import type { GridPoint } from '../../../../../../packages/contracts/layout/layout-types';
 const MOVE_SPEED = 3;
+const MAX_MOVE_STEP = 0.05;
  type PlayerProps = {
     url: string;
     spawnPoint: GridPoint;
+    gridWidth: number;
+    gridDepth: number;
+    stationBounds: readonly StationBounds[];
     scale?: number;
     rotationY?: number;
  };
   export function Player({
     url,
     spawnPoint,
+    gridWidth,
+    gridDepth,
+    stationBounds,
     scale = 0.36,
     rotationY = Math.PI,
   }: PlayerProps) {
@@ -98,10 +110,39 @@ const MOVE_SPEED = 3;
 
             const safeDelta = Math.min(delta, 0.1);
 
-            player.position.addScaledVector(
-                direction,
-                MOVE_SPEED * safeDelta,
+            const distance = MOVE_SPEED * safeDelta;
+
+            const steps = Math.max(
+                1,
+                Math.ceil(distance / MAX_MOVE_STEP),
             );
+
+            const stepX = direction.x * distance / steps;
+            const stepZ = direction.z * distance / steps;
+
+            for(let i = 0; i < steps; i++) {
+                const previousX = player.position.x;
+
+                player.position.x += stepX;
+
+                if (collidesWithStation(player.position, stationBounds)){
+                    player.position.x = previousX;
+                }
+
+                const previousZ = player.position.z;
+
+                player.position.z += stepZ;
+
+                if(collidesWithStation(player.position, stationBounds)){
+                    player.position.z = previousZ;
+                }
+
+                resolveWallCollision(
+                    player.position,
+                    gridWidth,
+                    gridDepth,
+                );
+            }
      }, -1);
      return (
         <>
@@ -116,6 +157,8 @@ const MOVE_SPEED = 3;
             <PlayerCamera
             playerRef={playerRef}
             cameraYaw={cameraYaw}
+            gridWidth={gridWidth}
+            gridDepth={gridDepth}
             />
         </>
      );
