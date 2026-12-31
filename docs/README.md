@@ -12,6 +12,7 @@ Thư mục này lưu trữ toàn bộ hồ sơ phân tích, thiết kế, đặc
 | **6. Tài liệu UML Mẫu – Module 6 (AI/TTS)** | [uml/mod6-ai-assistant-uml.md](./uml/mod6-ai-assistant-uml.md) | Phan Gia Huy (`051206009318`) | Khởi tạo M1 (`KAN-16`) |
 | **7. Báo cáo Benchmark Chốt Local LLM + TTS** | [benchmarks/ai-tts-benchmark-v1.md](./benchmarks/ai-tts-benchmark-v1.md) | Phan Gia Huy (`051206009318`) | Hoàn tất M1 (`KAN-16`) |
 | **8. Dữ liệu Đo kiểm Thô (JSON)** | [benchmarks/ai-tts-benchmark-raw.json](./benchmarks/ai-tts-benchmark-raw.json) | Phan Gia Huy (`051206009318`) | Hoàn tất M1 (`KAN-16`) |
+| **9. Bộ Kịch Bản Kiểm Thử M2 (Review 1)** | [testing/M2-test-cases.md](./testing/M2-test-cases.md) | Phan Gia Huy (`051206009318`) | Hoàn tất M2 (`KAN-22`) |
 
 ## Quy Ước Cập Nhật Tài Liệu (M1 → M6)
 
