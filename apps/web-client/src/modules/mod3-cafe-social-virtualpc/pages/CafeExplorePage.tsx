@@ -237,7 +237,7 @@ export function CafeExplorePage() {
           },
           {
             id: 'available',
-            label: 'Còn ghế trống',
+            label: 'Còn chỗ',
             badge: filter === 'available' && !isLoading ? meta.totalItems : undefined,
           },
         ]}

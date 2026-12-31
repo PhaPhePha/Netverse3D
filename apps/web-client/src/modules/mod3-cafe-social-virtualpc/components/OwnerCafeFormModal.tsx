@@ -123,8 +123,8 @@ export function OwnerCafeFormModal({
         await onSubmitEdit(initialCafe.id, {
           name: name.trim(),
           maxCapacity: parsedCap,
-          thumbnailUrl: thumbnailUrl.trim() || undefined,
-          description: description.trim() || undefined,
+          thumbnailUrl: thumbnailUrl.trim() || null,
+          description: description.trim(),
           isOpen: isSuspendedEdit ? undefined : isOpen,
         });
       }

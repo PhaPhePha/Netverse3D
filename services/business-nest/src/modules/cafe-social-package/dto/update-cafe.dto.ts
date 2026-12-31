@@ -10,6 +10,7 @@ import {
   MaxLength,
   Min,
   MinLength,
+  ValidateIf,
 } from 'class-validator';
 
 export class UpdateCafeDto {
@@ -34,13 +35,18 @@ export class UpdateCafeDto {
   description?: string;
 
   @ApiPropertyOptional({
-    description: 'Ảnh đại diện mới của tiệm (truyền null hoặc bỏ qua nếu không đổi)',
+    description: 'Ảnh đại diện mới của tiệm (truyền chuỗi rỗng hoặc null để xóa ảnh bìa)',
+    nullable: true,
   })
   @IsOptional()
+  @ValidateIf((_, value) => value !== undefined && value !== null && value !== '')
   @IsString()
   @MaxLength(512)
-  @IsUrl({ require_tld: false }, { message: 'Đường dẫn ảnh đại diện không hợp lệ.' })
-  thumbnailUrl?: string;
+  @IsUrl(
+    { require_tld: false, require_protocol: true, protocols: ['http', 'https'] },
+    { message: 'Đường dẫn ảnh đại diện không hợp lệ.' },
+  )
+  thumbnailUrl?: string | null;
 
   @ApiPropertyOptional({
     description: 'Sức chứa người chơi tối đa (10 - 100 CCU)',

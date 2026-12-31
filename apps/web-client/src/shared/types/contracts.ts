@@ -154,7 +154,7 @@ export interface CreateCafePayload {
 export interface UpdateCafePayload {
   name?: string;
   description?: string;
-  thumbnailUrl?: string;
+  thumbnailUrl?: string | null;
   maxCapacity?: number;
   isOpen?: boolean;
 }

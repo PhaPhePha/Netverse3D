@@ -82,10 +82,11 @@ function cleanCafeCreatePayload(payload: CreateCafePayload): CreateCafePayload {
 function cleanCafeUpdatePayload(payload: UpdateCafePayload): UpdateCafePayload {
   const cleaned: UpdateCafePayload = {};
   if (payload.name !== undefined) cleaned.name = payload.name.trim();
-  const description = payload.description?.trim();
-  if (description) cleaned.description = description;
-  const thumbnailUrl = payload.thumbnailUrl?.trim();
-  if (thumbnailUrl) cleaned.thumbnailUrl = thumbnailUrl;
+  if (payload.description !== undefined) cleaned.description = payload.description.trim();
+  if (payload.thumbnailUrl !== undefined) {
+    cleaned.thumbnailUrl =
+      payload.thumbnailUrl === null ? null : payload.thumbnailUrl.trim() || null;
+  }
   if (payload.maxCapacity !== undefined) cleaned.maxCapacity = payload.maxCapacity;
   if (payload.isOpen !== undefined) cleaned.isOpen = payload.isOpen;
   return cleaned;

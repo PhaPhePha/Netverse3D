@@ -48,7 +48,7 @@ export function OwnerDashboardPage() {
     });
   }, [query, filter]);
 
-  const activeCafeTarget = selectedCafe?.slug || selectedCafe?.id || 'cyberzone-q1';
+  const activeCafeTarget = selectedCafe?.id || 'cyberzone-q1';
 
   return (
     <div className="mx-auto flex w-full max-w-6xl flex-col gap-6">

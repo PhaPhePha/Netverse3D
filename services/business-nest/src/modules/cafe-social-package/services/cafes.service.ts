@@ -232,7 +232,7 @@ export class CafesService {
       cafe.description = dto.description.trim();
     }
     if (dto.thumbnailUrl !== undefined) {
-      cafe.thumbnailUrl = dto.thumbnailUrl.trim() || null;
+      cafe.thumbnailUrl = dto.thumbnailUrl ? dto.thumbnailUrl.trim() || null : null;
     }
     if (dto.maxCapacity !== undefined) {
       cafe.maxCapacity = dto.maxCapacity;

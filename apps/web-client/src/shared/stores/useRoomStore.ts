@@ -14,6 +14,7 @@ export interface RoomState {
   entitlement: ActiveEntitlementDto | null;
 
   enterRoom: (cafeId: string, cafeName?: string) => void;
+  setCafeInfo: (cafeId: string, cafeName: string, onlineCount?: number, maxCapacity?: number) => void;
   leaveRoom: () => void;
   setWsStatus: (status: WsConnectionStatus) => void;
   setRoomPopulation: (onlineCount: number, maxCapacity?: number) => void;
@@ -40,6 +41,15 @@ export const useRoomStore = create<RoomState>()((set) => ({
       onlineCount: state.currentCafeId === cafeId ? state.onlineCount : 0,
       occupiedSeatId: null,
       entitlement: state.entitlement?.cafeId === cafeId ? state.entitlement : null,
+    })),
+
+  // Cap nhat thong tin tiem that tu API ma khong reset wsStatus hay ghe dang ngoi
+  setCafeInfo: (cafeId, cafeName, onlineCount, maxCapacity) =>
+    set((state) => ({
+      currentCafeId: cafeId,
+      currentCafeName: cafeName,
+      onlineCount: onlineCount ?? state.onlineCount,
+      maxCapacity: maxCapacity ?? state.maxCapacity,
     })),
 
   // Dat lai trang thai phong va ghe khi nguoi choi roi khoi tiem

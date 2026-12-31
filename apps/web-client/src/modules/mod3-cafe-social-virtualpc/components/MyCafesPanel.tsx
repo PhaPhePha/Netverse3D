@@ -203,8 +203,11 @@ export function MyCafesPanel({ selectedCafeId, onSelectCafe }: MyCafesPanelProps
         updated = {
           ...existing,
           name: payload.name ?? existing.name,
-          description: payload.description ?? existing.description,
-          thumbnailUrl: payload.thumbnailUrl ?? existing.thumbnailUrl,
+          description: payload.description !== undefined ? payload.description : existing.description,
+          thumbnailUrl:
+            payload.thumbnailUrl !== undefined
+              ? payload.thumbnailUrl || undefined
+              : existing.thumbnailUrl,
           maxCapacity: payload.maxCapacity ?? existing.maxCapacity,
           isOpen: nextIsOpen,
           status: nextStatus,
@@ -473,7 +476,7 @@ export function MyCafesPanel({ selectedCafeId, onSelectCafe }: MyCafesPanelProps
                     size="sm"
                     variant="outline"
                     leftIcon={<Cuboid className="h-3.5 w-3.5" />}
-                    onClick={() => navigate(`/owner/builder/${cafe.slug || cafe.id}`)}
+                    onClick={() => navigate(`/owner/builder/${cafe.id}`)}
                   >
                     Builder 3D
                   </Button>

@@ -102,7 +102,7 @@ export function CafeCard({ cafe }: { cafe: CafeSummaryDto }) {
         <Button
           size="sm"
           disabled={!statusMeta.canJoin}
-          onClick={() => navigate(`/room/${cafe.slug || cafe.id}`)}
+          onClick={() => navigate(`/room/${cafe.id}`)}
         >
           {statusMeta.canJoin ? 'Vào phòng 3D' : statusMeta.label}
         </Button>

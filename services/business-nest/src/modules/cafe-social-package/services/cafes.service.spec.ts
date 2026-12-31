@@ -1,12 +1,14 @@
 // Unit test cho CafesService va QueryCafesDto (KAN-19)
 import { ConflictException, ForbiddenException, NotFoundException } from '@nestjs/common';
 import { plainToInstance } from 'class-transformer';
+import { validate } from 'class-validator';
 import { Repository, SelectQueryBuilder } from 'typeorm';
 import { JwtClaims } from '../../../common/contracts/jwt-claims.interface';
 import { CafeLayoutEntity } from '../../../database/entities/cafe-layout.entity';
 import { CafeEntity } from '../../../database/entities/cafe.entity';
 import { UserEntity } from '../../../database/entities/user.entity';
 import { QueryCafesDto } from '../dto/query-cafes.dto';
+import { UpdateCafeDto } from '../dto/update-cafe.dto';
 import { CafesService, slugifyCafeName } from './cafes.service';
 import { RoomPresenceService } from './room-presence.service';
 
@@ -296,6 +298,51 @@ describe('QueryCafesDto & CafesService (Mod 3 - KAN-19)', () => {
       await expect(
         service.updateCafe(createClaims(), CAFE_UUID_1, { isOpen: true }),
       ).rejects.toThrow(ForbiddenException);
+    });
+
+    it('chap nhan thumbnailUrl rong hoac null tren UpdateCafeDto va chan URL sai', async () => {
+      const omittedDto = plainToInstance(UpdateCafeDto, { isOpen: false });
+      const emptyDto = plainToInstance(UpdateCafeDto, { thumbnailUrl: '' });
+      const nullDto = plainToInstance(UpdateCafeDto, { thumbnailUrl: null });
+      const validDto = plainToInstance(UpdateCafeDto, {
+        thumbnailUrl: 'http://localhost:9000/netverse-assets/demo.png',
+      });
+      expect(await validate(omittedDto)).toHaveLength(0);
+      expect(await validate(emptyDto)).toHaveLength(0);
+      expect(await validate(nullDto)).toHaveLength(0);
+      expect(await validate(validDto)).toHaveLength(0);
+
+      const badUrlDto = plainToInstance(UpdateCafeDto, { thumbnailUrl: 'khong-phai-url' });
+      const nonStringDto = plainToInstance(UpdateCafeDto, { thumbnailUrl: 123 });
+      expect((await validate(badUrlDto)).length).toBeGreaterThan(0);
+      expect((await validate(nonStringDto)).length).toBeGreaterThan(0);
+    });
+
+    it('xoa duoc mo ta va anh bia khi cap nhat va giu nguyen khi bo qua truong', async () => {
+      const cafe = createMockCafe({
+        description: 'Mo ta cu',
+        thumbnailUrl: 'https://example.com/a.png',
+        status: 'PUBLISHED',
+        isOpen: true,
+      });
+      cafeRepo.findOne.mockResolvedValue(cafe);
+
+      const cleared = await service.updateCafe(createClaims(), CAFE_UUID_1, {
+        description: '',
+        thumbnailUrl: null,
+      });
+      expect(cafe.description).toBe('');
+      expect(cafe.thumbnailUrl).toBeNull();
+      expect(cleared.description).toBe('');
+      expect(cleared.thumbnailUrl).toBeUndefined();
+
+      cafe.description = 'Mo ta giu lai';
+      cafe.thumbnailUrl = 'https://example.com/keep.png';
+      const toggled = await service.updateCafe(createClaims(), CAFE_UUID_1, { isOpen: false });
+      expect(cafe.description).toBe('Mo ta giu lai');
+      expect(cafe.thumbnailUrl).toBe('https://example.com/keep.png');
+      expect(toggled.description).toBe('Mo ta giu lai');
+      expect(toggled.thumbnailUrl).toBe('https://example.com/keep.png');
     });
   });
 
