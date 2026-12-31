@@ -1,20 +1,14 @@
-import { Controller, Get, Module } from '@nestjs/common';
-
-/**
- * MODULE 3 (Phần Backend): Lê Lý Phúc An - 080206002048
- * Bảng DB sở hữu: business.cafes, business.rental_packages, business.inventory_items,
- *                  business.friendships, business.abuse_reports, business.seat_sessions
- * API: CRUD Tiệm Net, Khám phá tiệm, Cấu hình Gói thuê & Kho đồ ăn/uống, Kết bạn & Báo cáo vi phạm.
- */
-@Controller('cafes')
-export class CafeSocialPackageController {
-  @Get('status')
-  status() {
-    return { module: 'cafe-social-package', owner: 'Le Ly Phuc An', status: 'ready' };
-  }
-}
+// Module NestJS cua Mod 3: gom cac controller va service quan ly Avatar, Tiem Net va Presence
+import { Module } from '@nestjs/common';
+import { AvatarsController } from './controllers/avatars.controller';
+import { CafesController } from './controllers/cafes.controller';
+import { AvatarsService } from './services/avatars.service';
+import { CafesService } from './services/cafes.service';
+import { RoomPresenceService } from './services/room-presence.service';
 
 @Module({
-  controllers: [CafeSocialPackageController],
+  controllers: [AvatarsController, CafesController],
+  providers: [AvatarsService, CafesService, RoomPresenceService],
+  exports: [AvatarsService, CafesService, RoomPresenceService],
 })
 export class CafeSocialPackageModule {}

@@ -99,8 +99,8 @@ export function MainLayout() {
                     <User className="h-3.5 w-3.5 text-text-secondary" />
                   )}
                 </span>
-                <span className="max-w-[96px] truncate font-medium text-text-primary">
-                  {user.username}
+                <span className="max-w-[110px] truncate font-medium text-text-primary">
+                  {user.displayName || user.username}
                 </span>
                 <Badge variant="accent" className="hidden sm:inline-flex py-0 text-[10px]">
                   {user.role}

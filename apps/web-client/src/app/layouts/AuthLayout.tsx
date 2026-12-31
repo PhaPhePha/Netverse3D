@@ -43,20 +43,10 @@ export function AuthLayout() {
     <div className="grid min-h-dvh w-full bg-bg-base text-text-primary lg:grid-cols-[1.05fr_1fr]">
       {/* Cot trai (Desktop): Khong gian nhan dien thuong hieu Netverse3D */}
       <section className="relative hidden flex-col justify-between overflow-hidden border-r border-border bg-[#0C0C10] p-10 lg:flex">
-        {/* Nen luoi cham mo tao chieu sau tinh te */}
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-0 opacity-35"
-          style={{
-            backgroundImage: 'radial-gradient(#2A2B38 1px, transparent 1px)',
-            backgroundSize: '24px 24px',
-          }}
-        />
-
-        <div className="relative z-10 flex items-center justify-between">
+        <div className="flex items-center justify-between">
           <Link to="/" className="inline-flex items-center gap-2.5">
-            <span className="flex h-9 w-9 items-center justify-center rounded-[10px] border border-border-strong bg-brand text-xs font-bold text-text-primary">
-              N3D
+            <span className="flex h-9 w-9 items-center justify-center rounded-[10px] border border-accent bg-bg-elevated text-xs font-bold text-text-primary">
+              N3
             </span>
             <span className="text-sm font-semibold tracking-tight text-text-primary">
               Netverse3D
@@ -72,15 +62,12 @@ export function AuthLayout() {
           </Link>
         </div>
 
-        <div className="relative z-10 my-auto max-w-md py-10">
-          <p className="text-xs font-medium uppercase tracking-widest text-accent">
-            Nền tảng tiệm Net 3D
-          </p>
-          <h1 className="mt-3 text-3xl font-semibold leading-tight tracking-tight text-text-primary">
-            Trải nghiệm tiệm Net ảo ngay trên trình duyệt.
+        <div className="my-auto max-w-md py-10">
+          <h1 className="text-3xl font-semibold leading-tight tracking-tight text-text-primary">
+            Tiệm Net 3D ngay trên trình duyệt
           </h1>
           <p className="mt-3 text-sm leading-relaxed text-text-secondary">
-            Khám phá phòng máy 3D, xây dựng không gian riêng cho chủ tiệm và tương tác trực tiếp trên máy tính ảo.
+            Vào phòng máy 3D cùng bạn bè, quản lý tiệm riêng và dùng máy tính ảo ngay trên web.
           </p>
 
           <div className="mt-8 flex flex-col gap-4">
@@ -103,12 +90,9 @@ export function AuthLayout() {
           </div>
         </div>
 
-        <div className="relative z-10 flex items-center justify-between border-t border-border pt-5 text-xs text-text-muted">
-          <span className="inline-flex items-center gap-2">
-            <span className="h-2 w-2 rounded-full bg-success" aria-hidden="true" />
-            <span>Hệ thống sẵn sàng · Web &amp; PWA</span>
-          </span>
-          <span>Netverse3D v1</span>
+        <div className="flex items-center justify-between border-t border-border pt-5 text-xs text-text-muted">
+          <span>Web &amp; PWA</span>
+          <span>Netverse3D</span>
         </div>
       </section>
 
@@ -175,7 +159,7 @@ export function AuthLayout() {
             <div className="rounded-[12px] border border-dashed border-border-strong bg-bg-surface/40 p-3.5">
               <div className="flex items-center gap-1.5 text-xs font-medium text-text-secondary">
                 <ShieldCheck className="h-3.5 w-3.5 text-accent" />
-                <span>Chế độ DEV — Vào nhanh theo vai trò</span>
+                <span>Chế độ dev: vào nhanh theo vai trò</span>
               </div>
               <div className="mt-2.5 grid grid-cols-3 gap-2">
                 <button
