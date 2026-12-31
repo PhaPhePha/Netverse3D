@@ -3,7 +3,7 @@
  *   Order != Entitlement != Seat Occupancy
  *
  * - PaymentOrder: Billing record linked to PayOS checkout link / QR.
- * - WebhookEvent: Immutable PayOS callback log + idempotency key.
+ * - WebhookEventLog: Immutable PayOS callback log + idempotency key.
  * - RentalEntitlement: Time-bound authorization to use a Virtual PC in a cafe.
  */
 
@@ -22,19 +22,34 @@ export type WebhookProcessStatus =
 
 export type EntitlementStatus = 'ACTIVE' | 'EXPIRED' | 'REVOKED';
 
+export type PayOsProviderMode = 'payos-sandbox-live' | 'sandbox-simulator';
+
+export interface PayOsBankTransferInfo {
+  bin: string;
+  bankName: string;
+  accountNumber: string;
+  accountName: string;
+  transferContent: string;
+}
+
 export interface PaymentOrder {
   id: string;
   orderCode: number;
   userId: string;
   cafeId: string;
   packageId: string;
+  packageName: string;
   amountVnd: number;
   durationMinutes: number;
   status: PaymentOrderStatus;
+  providerMode: PayOsProviderMode;
+  payosPaymentLinkId: string;
   checkoutUrl: string;
   qrCode: string;
+  bankInfo: PayOsBankTransferInfo;
   expiresAt: string;
   paidAt: string | null;
+  cancelledAt: string | null;
   createdAt: string;
   updatedAt: string;
 }

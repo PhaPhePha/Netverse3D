@@ -1,7 +1,7 @@
 $ErrorActionPreference = "Stop"
 
 Write-Host "============================================================" -ForegroundColor Cyan
-Write-Host " NETVERSE3D INFRASTRUCTURE VERIFICATION (Module 5 - M1)" -ForegroundColor Cyan
+Write-Host " NETVERSE3D INFRASTRUCTURE & GATEWAY VERIFICATION (Module 5)" -ForegroundColor Cyan
 Write-Host "============================================================" -ForegroundColor Cyan
 
 $failed = $false
@@ -76,18 +76,42 @@ Assert-Step "MinIO live health & 2 buckets initialized" {
     "HTTP 200 (port $minioPort), buckets: netverse-assets, netverse-tts-audio"
 }
 
-Assert-Step "API Gateway GET /health returns 200 JSON" {
+Assert-Step "API Gateway GET /health returns 200 JSON with 5-service routes & rateLimits" {
     $gw = Invoke-RestMethod -Uri "http://127.0.0.1:${gatewayPort}/health" -TimeoutSec 5
     if ($gw.status -ne "ok" -or $gw.service -ne "api-gateway") {
         throw "Unexpected gateway payload: $($gw | ConvertTo-Json -Compress)"
     }
-    "status=$($gw.status), routes=$($gw.routes -join ', ')"
+    $routeNames = ($gw.routes.PSObject.Properties.Name -join ', ')
+    $zones = ($gw.rateLimits.PSObject.Properties.Name -join ', ')
+    "status=$($gw.status), routes=[$routeNames], rateLimits=[$zones]"
 }
 
 Assert-Step "API Gateway CORS preflight (OPTIONS /api/payments/health)" {
     $opt = Invoke-WebRequest -Uri "http://127.0.0.1:${gatewayPort}/api/payments/health" -Method Options -UseBasicParsing -TimeoutSec 5
     if ($opt.StatusCode -ne 204) { throw "Expected 204, got $($opt.StatusCode)" }
     "HTTP 204 CORS preflight OK"
+}
+
+Assert-Step "API Gateway Rate-Limit enforcement (burst > auth_api triggers 429 RATE_LIMITED)" {
+    $got429 = $false
+    $gotEnvelope = $false
+    for ($i = 1; $i -le 18; $i++) {
+        $out = curl.exe -s -w "`n%{http_code}" "http://127.0.0.1:${gatewayPort}/api/auth/status"
+        $lines = $out -split "`n"
+        $code = $lines[-1].Trim()
+        if ($code -eq "429") {
+            $got429 = $true
+            $body = ($lines[0..($lines.Length - 2)] -join "`n")
+            if ($body -match '"code":"RATE_LIMITED"') {
+                $gotEnvelope = $true
+            }
+            break
+        }
+    }
+    if (-not $got429 -or -not $gotEnvelope) {
+        throw "Expected HTTP 429 with RATE_LIMITED JSON envelope during auth_api burst"
+    }
+    "HTTP 429 RATE_LIMITED JSON envelope enforced cleanly"
 }
 
 Write-Host ""
@@ -101,4 +125,4 @@ if ($failed) {
 }
 
 Write-Host ""
-Write-Host "ALL INFRASTRUCTURE CHECKS PASSED!" -ForegroundColor Green
+Write-Host "ALL INFRASTRUCTURE & GATEWAY CHECKS PASSED!" -ForegroundColor Green

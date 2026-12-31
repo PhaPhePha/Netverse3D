@@ -3,6 +3,7 @@ import { createHash, randomUUID } from 'crypto';
 import { loadPaymentConfig } from '../config/payment.config';
 import { WebhookEventLog, WebhookProcessStatus } from '../domain/payment.types';
 import { EntitlementsService } from '../entitlements/entitlements.service';
+import { KafkaBusService } from '../kafka/kafka-bus.service';
 import { OrdersService } from '../orders/orders.service';
 import { verifyPayOsWebhookSignature } from '../payos/payos-signature.util';
 import { PayOsWebhookDto } from './dto/payos-webhook.dto';
@@ -14,6 +15,10 @@ export interface WebhookHandleResult {
   orderCode: number;
   entitlementGranted: boolean;
   entitlementId: string | null;
+  kafkaPublished: {
+    paymentVerified: boolean;
+    entitlementUpdated: boolean;
+  };
 }
 
 @Injectable()
@@ -24,12 +29,13 @@ export class WebhooksService {
   constructor(
     private readonly ordersService: OrdersService,
     private readonly entitlementsService: EntitlementsService,
+    private readonly kafkaBusService?: KafkaBusService,
   ) {}
 
-  handlePayOsWebhook(
+  async handlePayOsWebhook(
     payload: PayOsWebhookDto,
     checksumKeyOverride?: string,
-  ): WebhookHandleResult {
+  ): Promise<WebhookHandleResult> {
     const config = loadPaymentConfig();
     const configuredKey = checksumKeyOverride ?? config.payosChecksumKey;
     const strictVerificationEnabled =
@@ -59,7 +65,7 @@ export class WebhooksService {
       throw new UnauthorizedException('Invalid PayOS HMAC signature');
     }
 
-    // Idempotency Guard: Replay of an already-processed orderCode never double-grants
+    // Idempotency Guard: Replay of an already-processed orderCode never double-grants or re-publishes
     if (orderCode > 0 && this.processedOrderCodes.has(orderCode)) {
       this.recordEvent({
         orderCode,
@@ -76,6 +82,10 @@ export class WebhooksService {
         orderCode,
         entitlementGranted: false,
         entitlementId: null,
+        kafkaPublished: {
+          paymentVerified: false,
+          entitlementUpdated: false,
+        },
       };
     }
 
@@ -96,13 +106,48 @@ export class WebhooksService {
         orderCode,
         entitlementGranted: false,
         entitlementId: null,
+        kafkaPublished: {
+          paymentVerified: false,
+          entitlementUpdated: false,
+        },
       };
     }
 
-    // Atomic state transition (M2-M3: PostgreSQL SELECT FOR UPDATE + Kafka publish)
+    // Atomic state transition: Order PAID -> Grant Entitlement ONCE -> Publish Kafka events ONCE
     this.processedOrderCodes.add(orderCode);
     this.ordersService.markOrderPaid(orderCode);
     const { entitlement, created } = this.entitlementsService.grantOnceForOrder(order);
+
+    let paymentVerifiedPublished = false;
+    let entitlementUpdatedPublished = false;
+
+    if (created && this.kafkaBusService) {
+      paymentVerifiedPublished = await this.kafkaBusService.publishPaymentVerified({
+        eventType: 'PAYMENT_ORDER_VERIFIED',
+        eventId: randomUUID(),
+        orderId: order.id,
+        orderCode: order.orderCode,
+        userId: order.userId,
+        cafeId: order.cafeId,
+        packageId: order.packageId,
+        amountVnd: order.amountVnd,
+        durationMinutes: order.durationMinutes,
+        verifiedAt: nowIso,
+      });
+
+      entitlementUpdatedPublished = await this.kafkaBusService.publishEntitlementUpdated({
+        eventType: 'RENTAL_ENTITLEMENT_UPDATED',
+        eventId: randomUUID(),
+        action: 'GRANTED',
+        entitlementId: entitlement.id,
+        orderId: order.id,
+        userId: order.userId,
+        cafeId: order.cafeId,
+        status: entitlement.status,
+        expiresAt: entitlement.expiresAt,
+        occurredAt: nowIso,
+      });
+    }
 
     this.recordEvent({
       orderCode,
@@ -120,6 +165,10 @@ export class WebhooksService {
       orderCode,
       entitlementGranted: created,
       entitlementId: entitlement.id,
+      kafkaPublished: {
+        paymentVerified: paymentVerifiedPublished,
+        entitlementUpdated: entitlementUpdatedPublished,
+      },
     };
   }
 
