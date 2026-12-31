@@ -10,7 +10,10 @@ import { PaymentOrder, RentalEntitlement } from '../domain/payment.types';
 export class EntitlementsService {
   private readonly entitlementsByOrderId = new Map<string, RentalEntitlement>();
 
-  grantOnceForOrder(order: PaymentOrder, now: Date = new Date()): {
+  grantOnceForOrder(
+    order: PaymentOrder,
+    now: Date = new Date(),
+  ): {
     entitlement: RentalEntitlement;
     created: boolean;
   } {
@@ -39,11 +42,18 @@ export class EntitlementsService {
     return { entitlement, created: true };
   }
 
-  checkActiveEntitlement(userId: string, cafeId: string, now: Date = new Date()): {
+  checkActiveEntitlement(
+    userId: string,
+    cafeId: string,
+    now: Date = new Date(),
+  ): {
     authorized: boolean;
+    remainingSeconds: number;
     entitlement: RentalEntitlement | null;
   } {
     const nowMs = now.getTime();
+    let best: RentalEntitlement | null = null;
+
     for (const ent of this.entitlementsByOrderId.values()) {
       if (
         ent.userId === userId &&
@@ -51,27 +61,42 @@ export class EntitlementsService {
         ent.status === 'ACTIVE' &&
         Date.parse(ent.expiresAt) > nowMs
       ) {
-        return { authorized: true, entitlement: ent };
+        if (!best || Date.parse(ent.expiresAt) > Date.parse(best.expiresAt)) {
+          best = ent;
+        }
       }
     }
-    return { authorized: false, entitlement: null };
+
+    if (!best) {
+      return { authorized: false, remainingSeconds: 0, entitlement: null };
+    }
+
+    return {
+      authorized: true,
+      remainingSeconds: Math.max(0, Math.floor((Date.parse(best.expiresAt) - nowMs) / 1000)),
+      entitlement: best,
+    };
   }
 
-  expireOverdueEntitlements(now: Date = new Date()): number {
+  expireOverdueEntitlementsAndReturn(now: Date = new Date()): RentalEntitlement[] {
     const nowMs = now.getTime();
     const nowIso = now.toISOString();
-    let expiredCount = 0;
+    const expired: RentalEntitlement[] = [];
 
     for (const ent of this.entitlementsByOrderId.values()) {
       if (ent.status === 'ACTIVE' && Date.parse(ent.expiresAt) <= nowMs) {
         ent.status = 'EXPIRED';
         ent.revokedAt = nowIso;
         ent.updatedAt = nowIso;
-        expiredCount += 1;
+        expired.push(ent);
       }
     }
 
-    return expiredCount;
+    return expired;
+  }
+
+  expireOverdueEntitlements(now: Date = new Date()): number {
+    return this.expireOverdueEntitlementsAndReturn(now).length;
   }
 
   listAll(): RentalEntitlement[] {
