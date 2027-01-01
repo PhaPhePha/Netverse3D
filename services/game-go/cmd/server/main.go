@@ -1,41 +1,81 @@
 package main
 
 import (
-	"encoding/json"
+	"context"
+	"errors"
 	"log"
 	"net/http"
 	"os"
+	"os/signal"
+	"syscall"
 	"time"
+
+	"github.com/PhaPhePha/Netverse3D/services/game-go/internal/auth"
+	"github.com/PhaPhePha/Netverse3D/services/game-go/internal/config"
+	"github.com/PhaPhePha/Netverse3D/services/game-go/internal/contracts"
+	"github.com/PhaPhePha/Netverse3D/services/game-go/internal/httpapi"
+	"github.com/PhaPhePha/Netverse3D/services/game-go/internal/room"
+	"github.com/PhaPhePha/Netverse3D/services/game-go/internal/ws"
 )
 
-// Game Service (Go) - Module 1: Nguyễn Hoàng Pha (NT)
-// Nhiệm vụ: Authoritative 100-CCU Room State, 15-20Hz Tick Sync, Redis Seat Lock, Room Chat & Reconnect.
+// Game Service (Go) - Module 1: Nguyễn Hoàng Pha (NT - 091206012728)
+// Nhiệm vụ M2 (KAN-17): Verify JWT HS256, Room Capacity 100 CCU, Nạp Layout JSON mẫu & Authoritative 20Hz Sync.
 func main() {
-	port := os.Getenv("PORT")
-	if port == "" {
-		port = "4000"
+	cfg, err := config.LoadFromEnv()
+	if err != nil {
+		log.Fatalf("[game-service-go] failed to load configuration: %v", err)
 	}
 
-	mux := http.NewServeMux()
+	verifier, err := auth.NewJwtVerifier(
+		cfg.JwtSecret,
+		auth.WithAllowDevMockToken(cfg.AllowDevMockToken),
+	)
+	if err != nil {
+		log.Fatalf("[game-service-go] failed to initialize JWT verifier: %v", err)
+	}
 
-	mux.HandleFunc("/health", func(w http.ResponseWriter, r *http.Request) {
-		w.Header().Set("Content-Type", "application/json")
-		_ = json.NewEncoder(w).Encode(map[string]any{
-			"status":      "ok",
-			"service":     "game-service-go",
-			"owner":       "Nguyen Hoang Pha",
-			"maxRoomCCU":  100,
-			"serverTime":  time.Now().UTC().Format(time.RFC3339),
-		})
+	roomManager, err := room.NewRoomManagerFromPath(cfg.DefaultLayoutPath)
+	if err != nil {
+		log.Fatalf("[game-service-go] failed to load default cafe layout: %v", err)
+	}
+
+	hub := ws.NewHub(roomManager, verifier, ws.HubOptions{
+		TickInterval:   time.Second / time.Duration(contracts.ServerTickHz),
+		AllowedOrigins: cfg.AllowedOrigins,
 	})
 
-	mux.HandleFunc("/ws", func(w http.ResponseWriter, r *http.Request) {
-		// Sprint 2: Nâng cấp kết nối WebSocket (nhooyr.io/websocket hoặc gorilla/websocket) + Verify JWT
-		http.Error(w, "WebSocket endpoint ready for upgrade in Sprint 2", http.StatusUpgradeRequired)
-	})
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
 
-	log.Printf("[game-service-go] listening on :%s", port)
-	if err := http.ListenAndServe(":"+port, mux); err != nil {
+	go hub.Run(ctx)
+
+	server := &http.Server{
+		Addr:              ":" + cfg.Port,
+		Handler:           httpapi.NewHandler(roomManager, hub),
+		ReadHeaderTimeout: 5 * time.Second,
+	}
+
+	go func() {
+		<-ctx.Done()
+		log.Printf("[game-service-go] shutting down gracefully...")
+		shutdownCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		defer cancel()
+		if shutdownErr := server.Shutdown(shutdownCtx); shutdownErr != nil {
+			log.Printf("[game-service-go] graceful shutdown warning: %v", shutdownErr)
+		}
+	}()
+
+	log.Printf(
+		"[game-service-go] listening on :%s (env=%s, tick=%dHz, maxCCU=%d, devMockJWT=%v, layout=%s)",
+		cfg.Port,
+		cfg.Env,
+		contracts.ServerTickHz,
+		contracts.MaxRoomCapacity,
+		cfg.AllowDevMockToken,
+		roomManager.DefaultLayoutSource(),
+	)
+
+	if err := server.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
 		log.Fatal(err)
 	}
 }
