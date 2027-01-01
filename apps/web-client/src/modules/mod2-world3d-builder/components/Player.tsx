@@ -1,4 +1,5 @@
 import { useLayoutEffect, useMemo, useRef } from 'react';
+import type { MutableRefObject } from 'react';
 import { useGLTF } from '@react-three/drei';
 import { useFrame } from '@react-three/fiber';
 import { Box3, Vector3 } from 'three';
@@ -6,6 +7,8 @@ import type { Group } from 'three';
 
 import { useKeyboardControls } from '../hooks/useKeyboardControls';
 import { PlayerCamera } from './PlayerCamera';
+import type { JoystickInput } from './MobileJoystick';
+import { useUiStore } from '@/shared/stores';
 import {
     resolveWallCollision,
     collidesWithStation,
@@ -21,6 +24,7 @@ const MAX_MOVE_STEP = 0.05;
     gridWidth: number;
     gridDepth: number;
     stationBounds: readonly StationBounds[];
+    joystickRef: MutableRefObject<JoystickInput>;
     scale?: number;
     rotationY?: number;
  };
@@ -30,6 +34,7 @@ const MAX_MOVE_STEP = 0.05;
     gridWidth,
     gridDepth,
     stationBounds,
+    joystickRef,
     scale = 0.36,
     rotationY = Math.PI,
   }: PlayerProps) {
@@ -78,18 +83,36 @@ const MAX_MOVE_STEP = 0.05;
         if(!player) return;
 
         const pressedKeys = keys.current;
+        const stick = joystickRef.current;
 
-        if(pressedKeys.size === 0 ) return;
+        const useStick = stick.x !== 0 || stick.z !== 0;
 
-        if(document.querySelector('[role="dialog"][aria-modal="true"]')){
+        if(pressedKeys.size === 0 && !useStick) return;
+        if (
+            document.hidden ||
+            useUiStore.getState().activeModal !== null ||
+            document.querySelector('[role="dialog"][aria-modal="true"]')
+        ) {
             pressedKeys.clear();
+
+            joystickRef.current = {
+                x: 0,
+                z: 0,
+            };
+
             return;
         }
 
-        const x =
-            Number(pressedKeys.has('KeyD')) - Number(pressedKeys.has('KeyA'));
-        const z =
-            Number(pressedKeys.has('KeyS')) - Number(pressedKeys.has('KeyW'));
+        const keyX =
+            Number(pressedKeys.has('KeyD')) -
+            Number(pressedKeys.has('KeyA'));
+
+        const keyZ =
+            Number(pressedKeys.has('KeyS')) -
+            Number(pressedKeys.has('KeyW'));
+
+        const x = useStick ? stick.x : keyX;
+        const z = useStick ? stick.z : keyZ;
 
             const yaw = cameraYaw.current;
 
@@ -104,7 +127,7 @@ const MAX_MOVE_STEP = 0.05;
 
             if( direction.lengthSq() === 0) return;
 
-            direction.normalize();
+            direction.clampLength(0, 1);
 
             player.rotation.y = Math.atan2(direction.x, direction.z);
 

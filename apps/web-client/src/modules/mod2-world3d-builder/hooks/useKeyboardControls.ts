@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react';
+import { useUiStore } from '@/shared/stores';
 const MOVEMENT_KEYS = new Set([
     'KeyW',
     'KeyA',
@@ -19,6 +20,51 @@ function isTyping(target: EventTarget | null){
     )
 }
 
+export function listenForInputReset(
+    reset: () => void,
+) {
+    function handleFocusIn(event: FocusEvent) {
+        if(isTyping(event.target)) {
+            reset();
+        }
+    }
+
+    function handleVisibilityChange() {
+        if(document.hidden) {
+            reset();
+        }
+    }
+
+    function handleWindowBlur() {
+        reset();
+    }
+
+    const unsubscribe = useUiStore.subscribe(
+        (state, previousState) => {
+            if (
+                state.activeModal !== previousState.activeModal &&
+                state.activeModal !== null
+            ) {
+                reset();
+            }
+        },
+    );
+
+    window.addEventListener('blur', handleWindowBlur);
+
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+
+    document.addEventListener('focusin', handleFocusIn);
+    return () => {
+        window.removeEventListener('blur', handleWindowBlur);
+
+        document.removeEventListener('visibilitychange', handleVisibilityChange);
+
+        document.removeEventListener('focusin', handleFocusIn);
+        unsubscribe();
+    }
+}
+
 export function useKeyboardControls(){
     const keys = useRef(new Set<string>());
     useEffect(() =>{
@@ -26,6 +72,7 @@ export function useKeyboardControls(){
 
         function handleKeyDown(event: KeyboardEvent){
             if(!MOVEMENT_KEYS.has(event.code)) return;
+            if(event.repeat) return;
 
             if(
                 isTyping(event.target) ||
@@ -33,6 +80,8 @@ export function useKeyboardControls(){
                 event.altKey ||
                 event.metaKey ||
                 event.isComposing ||
+                document.hidden ||
+                useUiStore.getState().activeModal !== null ||
                 document.querySelector('[role="dialog"][aria-modal="true"]')
             ){
                 return;
@@ -49,27 +98,20 @@ export function useKeyboardControls(){
             pressedKeys.clear();
         }
 
-        function handleFocusIn(event: FocusEvent){
-            if(isTyping(event.target)){
-                resetKeys();
-            }
-        }
+        const stopListening = listenForInputReset(resetKeys);
 
         window.addEventListener('keydown', handleKeyDown);
         window.addEventListener('keyup', handleKeyUp);
-        window.addEventListener('blur', resetKeys);
-        document.addEventListener('focusin', handleFocusIn);
-        document.addEventListener('visibilitychange', resetKeys);
 
         return () => {
             window.removeEventListener('keydown', handleKeyDown);
             window.removeEventListener('keyup', handleKeyUp);
-            window.removeEventListener('blur', resetKeys);
-            document.removeEventListener('focusin', handleFocusIn);
-            document.removeEventListener('visibilitychange', resetKeys);
+
+            stopListening();
 
             resetKeys();
         };
-    }, []);
-    return keys;
-}
+            }, []);
+
+        return keys;
+    }

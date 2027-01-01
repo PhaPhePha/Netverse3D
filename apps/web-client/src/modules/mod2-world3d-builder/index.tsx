@@ -15,6 +15,10 @@ import { StationPlaceholders } from './components/StationPlaceholders';
 import { FurnitureModel } from './components/FurnitureModel';
 import { PCStation } from './components/PCStation';
 import { Player } from './components/Player';
+import {
+    MobileJoystick,
+    type JoystickInput,
+} from './components/MobileJoystick';
 import { createStationBounds } from './utils/collision';
 
 const MINIO_AVATAR_URL = 'http://localhost:9000/netverse-assets/kan-12/avatar/avatar-benchmark-static-01.glb';
@@ -205,6 +209,10 @@ export function CafeWorld3DCanvas() {
   const [isFurniture, setIsFurniture] = useState(false);
   const [deskUrl, setDeskUrl] = useState<string | null>(null);
   const [chairUrl, setChairUrl] = useState<string | null>(null);
+  const joystickRef = useRef<JoystickInput>({
+    x: 0,
+    z: 0,
+  });
   useEffect(() =>{
     if(!avatarUrl || !avatarUrl.startsWith('blob:')){
        return;
@@ -376,7 +384,13 @@ export function CafeWorld3DCanvas() {
           InstancedMesh
         </button>
       </div>
-      <div style = {{height: 480, width: '100%'}}>
+      <div
+      style = {{
+        position: 'relative',
+        height: 480,
+        width: '100%',
+        }}
+      >
         <Canvas camera = {{ position: [22,18,24], fov: 45}}>
           <color attach = "background" args = {['#182230']} />
           <ambientLight intensity = {0.4}/>
@@ -403,6 +417,7 @@ export function CafeWorld3DCanvas() {
                   gridWidth={gridWidth}
                   gridDepth={gridDepth}
                   stationBounds={stationBounds}
+                  joystickRef={joystickRef}
                   scale={DEFAULT_SCALE}
                   rotationY={Math.PI}
                 />
@@ -476,6 +491,10 @@ export function CafeWorld3DCanvas() {
           )}
           <PerformanceMonitor onSample = {setrenderStats}/>
         </Canvas>
+
+        {avatarUrl === null && (
+          <MobileJoystick joystickRef={joystickRef} />
+        )}
       </div>
       <p>
   {renderStats
