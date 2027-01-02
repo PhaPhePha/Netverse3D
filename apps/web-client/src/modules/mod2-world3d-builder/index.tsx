@@ -21,7 +21,8 @@ import {
 } from './components/MobileJoystick';
 import { createStationBounds } from './utils/collision';
 
-const MINIO_AVATAR_URL = 'http://localhost:9000/netverse-assets/kan-12/avatar/avatar-benchmark-static-01.glb';
+const MINIO_AVATAR_URL =
+    `http://${window.location.hostname}:9000/netverse-assets/kan-12/avatar/avatar-benchmark-static-01.glb`;
 const DEFAULT_SCALE = 0.36;
 const {gridWidth, gridDepth, spawnPoint} = defaultLayout;
 const stations = defaultLayout.objects.filter(
@@ -242,8 +243,149 @@ export function CafeWorld3DCanvas() {
     };
   },[chairUrl]);
   return (
-    <section style = {{ minWidth: 0}}>
-      <h3> Không gian tiệm Net 3D</h3>
+    <section
+    style={{
+        minWidth: 0,
+        minHeight: 0,
+        height: '100%',
+        overflowY: 'auto',
+        overflowX: 'hidden',
+        paddingRight: 24,
+    }}
+    >
+      <div
+          style={{
+            position: 'relative',
+            width: '100%',
+            height: '100%',
+            minHeight: 240,
+        }}
+      >
+        <Canvas camera = {{ position: [22,18,24], fov: 45}}>
+          <color attach = "background" args = {['#182230']} />
+          <ambientLight intensity = {0.4}/>
+          <directionalLight position = {[3,5,2]} intensity = {2} />
+
+          <RoomFloor
+            gridWidth={gridWidth}
+            gridDepth={gridDepth}
+          />
+          <RoomWalls
+            gridWidth={gridWidth}
+            gridDepth={gridDepth}
+          />
+          {avatarUrl ===  null ? (
+            <AvatarErrorBoundary
+              fallback={<SpawnMarker spawnPoint={spawnPoint} />}
+            >
+              <Suspense
+                fallback={<SpawnMarker spawnPoint={spawnPoint} />}
+              >
+                <Player
+                  url={MINIO_AVATAR_URL}
+                  spawnPoint={spawnPoint}
+                  gridWidth={gridWidth}
+                  gridDepth={gridDepth}
+                  stationBounds={stationBounds}
+                  joystickRef={joystickRef}
+                  scale={DEFAULT_SCALE}
+                  rotationY={Math.PI}
+                />
+              </Suspense>
+            </AvatarErrorBoundary>
+          ) :(
+            <SpawnMarker spawnPoint={spawnPoint} />
+          )}
+          {firstStation && deskUrl && chairUrl ? (
+            <>
+              <StationPlaceholders stations={remainingStations} />
+
+              <AvatarErrorBoundary
+              key={`${deskUrl}-${chairUrl}`}
+              fallback={
+                <StationPlaceholders stations={[firstStation]} />
+              }
+              >
+                <Suspense
+                fallback={
+                  <StationPlaceholders stations={[firstStation]} />
+                }
+                >
+                  <PCStation
+                    deskUrl={deskUrl}
+                    chairUrl={chairUrl}
+                    position={[
+                      firstStation.gridX + firstStation.footprintW/2,
+                      0,
+                      firstStation.gridZ + firstStation.footprintD/2,
+                    ]}
+                    rotationY={
+                      firstStation.rotationDeg* Math.PI /180
+                    }
+                    />
+                </Suspense>
+              </AvatarErrorBoundary>
+            </>
+          ) : (
+            <StationPlaceholders stations={stations} />
+          )}
+          {avatarUrl && (
+            <AvatarErrorBoundary  key={avatarUrl}>
+            <Suspense fallback = {<Html center> Dang tai Avatar...</Html>}>
+              {avatarUrl === MINIO_AVATAR_URL ? (
+                avatarRenderMode === 'mesh' ? (
+                  <MeshAvatar url={avatarUrl} count={avatarCount} />
+                ): (
+                  <InstancedAvatar url={avatarUrl} count={avatarCount} />
+                  )
+                ) : isFurniture ? (
+                  <FurnitureModel
+                    url={avatarUrl}
+                    position={[10,0,10]}
+                    scale={modelScale}
+                  />
+                ) : (
+                  <LocalAvatar
+                    url = {avatarUrl}
+                    scale={modelScale}
+                  />
+              )}
+            </Suspense>
+            </AvatarErrorBoundary>
+          )}
+          {avatarUrl !== null && (
+            <OrbitControls
+              target={[gridWidth / 2, 0, gridDepth / 2]}
+              enableDamping
+            />
+          )}
+          <PerformanceMonitor onSample = {setrenderStats}/>
+        </Canvas>
+
+        {avatarUrl === null && (
+          <MobileJoystick joystickRef={joystickRef} />
+        )}
+      </div>
+      <p>
+  {renderStats
+    ? `FPS: ${renderStats.fps.toFixed(1)} | Frame time: ${renderStats.frameTimeMs.toFixed(1)} ms | Draw calls: ${renderStats.drawCalls} | Tam giác: ${renderStats.triangles}`
+    : 'Đang đo hiệu năng…'}
+      </p>
+      <details
+    style={{
+        marginTop: 12,
+        paddingBottom: 100,
+    }}
+>
+    <summary
+        style={{
+            cursor: 'pointer',
+            fontWeight: 600,
+            marginBottom: 12,
+        }}
+    >
+        Công cụ kiểm thử 3D
+    </summary>
       <div style={{ marginBottom: 12}}>
         <h4>Kiểm thử trạm Pc-01</h4>
         <div>
@@ -384,123 +526,7 @@ export function CafeWorld3DCanvas() {
           InstancedMesh
         </button>
       </div>
-      <div
-      style = {{
-        position: 'relative',
-        height: 480,
-        width: '100%',
-        }}
-      >
-        <Canvas camera = {{ position: [22,18,24], fov: 45}}>
-          <color attach = "background" args = {['#182230']} />
-          <ambientLight intensity = {0.4}/>
-          <directionalLight position = {[3,5,2]} intensity = {2} />
-
-          <RoomFloor
-            gridWidth={gridWidth}
-            gridDepth={gridDepth}
-          />
-          <RoomWalls
-            gridWidth={gridWidth}
-            gridDepth={gridDepth}
-          />
-          {avatarUrl ===  null ? (
-            <AvatarErrorBoundary
-              fallback={<SpawnMarker spawnPoint={spawnPoint} />}
-            >
-              <Suspense
-                fallback={<SpawnMarker spawnPoint={spawnPoint} />}
-              >
-                <Player
-                  url={MINIO_AVATAR_URL}
-                  spawnPoint={spawnPoint}
-                  gridWidth={gridWidth}
-                  gridDepth={gridDepth}
-                  stationBounds={stationBounds}
-                  joystickRef={joystickRef}
-                  scale={DEFAULT_SCALE}
-                  rotationY={Math.PI}
-                />
-              </Suspense>
-            </AvatarErrorBoundary>
-          ) :(
-            <SpawnMarker spawnPoint={spawnPoint} />
-          )}
-          {firstStation && deskUrl && chairUrl ? (
-            <>
-              <StationPlaceholders stations={remainingStations} />
-
-              <AvatarErrorBoundary
-              key={`${deskUrl}-${chairUrl}`}
-              fallback={
-                <StationPlaceholders stations={[firstStation]} />
-              }
-              >
-                <Suspense
-                fallback={
-                  <StationPlaceholders stations={[firstStation]} />
-                }
-                >
-                  <PCStation
-                    deskUrl={deskUrl}
-                    chairUrl={chairUrl}
-                    position={[
-                      firstStation.gridX + firstStation.footprintW/2,
-                      0,
-                      firstStation.gridZ + firstStation.footprintD/2,
-                    ]}
-                    rotationY={
-                      firstStation.rotationDeg* Math.PI /180
-                    }
-                    />
-                </Suspense>
-              </AvatarErrorBoundary>
-            </>
-          ) : (
-            <StationPlaceholders stations={stations} />
-          )}
-          {avatarUrl && (
-            <AvatarErrorBoundary  key={avatarUrl}>
-            <Suspense fallback = {<Html center> Dang tai Avatar...</Html>}>
-              {avatarUrl === MINIO_AVATAR_URL ? (
-                avatarRenderMode === 'mesh' ? (
-                  <MeshAvatar url={avatarUrl} count={avatarCount} />
-                ): (
-                  <InstancedAvatar url={avatarUrl} count={avatarCount} />
-                  )
-                ) : isFurniture ? (
-                  <FurnitureModel
-                    url={avatarUrl}
-                    position={[10,0,10]}
-                    scale={modelScale}
-                  />
-                ) : (
-                  <LocalAvatar
-                    url = {avatarUrl}
-                    scale={modelScale}
-                  />
-              )}
-            </Suspense>
-            </AvatarErrorBoundary>
-          )}
-          {avatarUrl !== null && (
-            <OrbitControls
-              target={[gridWidth / 2, 0, gridDepth / 2]}
-              enableDamping
-            />
-          )}
-          <PerformanceMonitor onSample = {setrenderStats}/>
-        </Canvas>
-
-        {avatarUrl === null && (
-          <MobileJoystick joystickRef={joystickRef} />
-        )}
-      </div>
-      <p>
-  {renderStats
-    ? `FPS: ${renderStats.fps.toFixed(1)} | Frame time: ${renderStats.frameTimeMs.toFixed(1)} ms | Draw calls: ${renderStats.drawCalls} | Tam giác: ${renderStats.triangles}`
-    : 'Đang đo hiệu năng…'}
-      </p>
+      </details>
     </section>
 
   );

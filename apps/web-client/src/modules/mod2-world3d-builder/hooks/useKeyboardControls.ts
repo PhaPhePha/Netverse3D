@@ -51,12 +51,14 @@ export function listenForInputReset(
     );
 
     window.addEventListener('blur', handleWindowBlur);
+    window.addEventListener('resize', reset);
 
     document.addEventListener('visibilitychange', handleVisibilityChange);
 
     document.addEventListener('focusin', handleFocusIn);
     return () => {
         window.removeEventListener('blur', handleWindowBlur);
+        window.removeEventListener('resize', reset);
 
         document.removeEventListener('visibilitychange', handleVisibilityChange);
 

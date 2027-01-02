@@ -8,12 +8,14 @@ import type {
     PerspectiveCamera as ThreePerspectiveCamera,
 } from 'three';
 import { PLAYER_RADIUS } from '../utils/collision';
+import { listenForInputReset } from '../hooks/useKeyboardControls';
+import { useUiStore } from '@/shared/stores';
 
 const CAMERA_HEIGHT = 2.5;
 const CAMERA_DISTANCE = 1.8;
 const LOOK_HEIGHT = 1.0;
 const FOLLOW_SPEED = 8;
-const MOUSE_SENSITIVITY = 0.005;
+const POINTER_SENSITIVITY = 0.005;
 const CAMERA_WALL_MARGIN = 0.2;
 function getSafeCameraDistance(
     target: Vector3,
@@ -73,10 +75,6 @@ export function PlayerCamera({
 
     const gl = useThree((state) => state.gl);
 
-    const dragging = useRef(false);
-
-    const lastMouseX = useRef(0);
-
     const initialized = useRef(false);
 
     const cameraPosition = useMemo(() => new Vector3(),[]);
@@ -86,41 +84,115 @@ export function PlayerCamera({
     useEffect(() => {
         const canvas = gl.domElement;
 
-        function handleMouseDown(event: MouseEvent) {
-            if(event.button !== 0) return;
+        const previousTouchAction = canvas.style.touchAction;
 
-            dragging.current = true;
-            lastMouseX.current = event.clientX;
+        canvas.style.touchAction = 'none';
+
+        let activePointerId: number | null = null;
+        let lastPointerX = 0;
+
+        function stopDragging() {
+            const id = activePointerId;
+
+            activePointerId = null;
+
+            if(id !== null && canvas.hasPointerCapture(id)) {
+                canvas.releasePointerCapture(id);
+            }
         }
 
-        function handleMouseMove(event: MouseEvent){
-            if(!dragging.current) return;
-            if((event.buttons & 1) === 0){
-                dragging.current = false;
+        function isCameraInputBlocked(): boolean {
+            const activeElement = document.activeElement;
+
+            return(
+                document.hidden ||
+                useUiStore.getState().activeModal !== null ||
+                document.querySelector(
+                    '[role="dialog"][aria-modal="true"]',
+                ) !== null ||
+                (activeElement instanceof HTMLElement &&
+                    (
+                        activeElement.tagName === 'INPUT' ||
+                        activeElement.tagName === 'TEXTAREA' ||
+                        activeElement.tagName === 'SELECT' ||
+                        activeElement.isContentEditable
+                    )
+                )
+            );
+        }
+
+        function handlePointerDown(event: PointerEvent) {
+            if(event.button !== 0 || activePointerId !== null){
                 return;
             }
-            const deltaX = event.clientX - lastMouseX.current;
-            lastMouseX.current = event.clientX;
+            if (isCameraInputBlocked()) {
+                return;
+            }
+            if(event.pointerType === 'touch'){
+                const rect = canvas.getBoundingClientRect();
 
-            cameraYaw.current += deltaX * MOUSE_SENSITIVITY;
+                const localX = event.clientX - rect.left;
+
+                if(localX < rect.width / 2) {
+                    return;
+                }
+            }
+            canvas.setPointerCapture(event.pointerId);
+
+            activePointerId = event.pointerId;
+
+            lastPointerX = event.clientX;
         }
 
-        function stopDragging(){
-            dragging.current = false;
+        function handlePointerMove(event: PointerEvent) {
+            if(event.pointerId !== activePointerId) return;
+            if (isCameraInputBlocked()) {
+                stopDragging();
+                return;
+            }
+
+            if (
+                event.pointerType === 'mouse' &&
+                (event.buttons & 1) === 0
+            ){
+                stopDragging();
+                return;
+            }
+
+            const deltaX = event.clientX - lastPointerX;
+
+            lastPointerX = event.clientX;
+
+            cameraYaw.current += deltaX * POINTER_SENSITIVITY;
+        }
+        function handlePointerEnd(event: PointerEvent) {
+            if(event.pointerId === activePointerId) {
+                stopDragging();
+            }
         }
 
-        canvas.addEventListener('mousedown', handleMouseDown);
-        window.addEventListener('mousemove', handleMouseMove);
-        window.addEventListener('mouseup', stopDragging);
-        window.addEventListener('blur', stopDragging);
+        canvas.addEventListener('pointerdown', handlePointerDown);
+        canvas.addEventListener('pointermove', handlePointerMove);
+        canvas.addEventListener('pointerup', handlePointerEnd);
+        canvas.addEventListener('pointercancel', handlePointerEnd);
+        canvas.addEventListener('lostpointercapture', handlePointerEnd);
 
+        const stopListening = listenForInputReset(stopDragging);
         return () => {
-            canvas.removeEventListener('mousedown', handleMouseDown);
-            window.removeEventListener('mousemove', handleMouseMove);
-            window.removeEventListener('mouseup', stopDragging);
-            window.removeEventListener('blur', stopDragging);
+            canvas.removeEventListener('pointerdown', handlePointerDown);
+            canvas.removeEventListener('pointermove', handlePointerMove);
+            canvas.removeEventListener('pointerup', handlePointerEnd);
+            canvas.removeEventListener('pointercancel', handlePointerEnd);
+            canvas.removeEventListener('lostpointercapture', handlePointerEnd);
+
+            stopListening();
+
+            stopDragging();
+
+            canvas.style.touchAction = previousTouchAction;
         };
     }, [gl, cameraYaw]);
+
 
     useFrame((_, delta) => {
         const player = playerRef.current;
