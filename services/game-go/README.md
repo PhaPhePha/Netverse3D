@@ -1,24 +1,58 @@
 # Game Service (Go) – Module 1
 
 - **Chủ sở hữu & Đứng tên vấn đáp:** Nguyễn Hoàng Pha (NT) – `091206012728`
-- **Cổng mặc định:** `:4000` (HTTP `/health`, `/metrics` & WebSocket `/ws` qua API Gateway `:8080/ws`)
-- **Dữ liệu quản lý (Redis & RAM):** `room:{cafeId}:state`, `seat_lock:{cafeId}:{seatId}` (`SET NX EX`), `presence:{userId}`
+- **Cổng mặc định:** `:4000` (HTTP `/health`, `/rooms/stats` & WebSocket `/ws` qua API Gateway `:8080`)
+- **Tài liệu UML chi tiết:** [docs/uml/mod1-multiplayer-chat-uml.md](../../docs/uml/mod1-multiplayer-chat-uml.md)
 
-## 1. Trách nhiệm cốt lõi
-1. **Authoritative Room State:** Quản lý tối đa **100 người chơi đồng thời (100 CCU) / phòng**, trả mã lỗi `ROOM_FULL` rõ ràng khi vượt ngưỡng.
-2. **Realtime Synchronization:** Tick loop `15–20Hz` đồng bộ vị trí/hướng xoay nhân vật (`p95 state-update < 200ms`).
-3. **Seat Contention & Reconnect:** Khóa ghế độc quyền bằng Go Mutex + Redis TTL lock (2 người bấm cùng mili-giây chỉ 1 người ngồi được); rớt mạng kết nối lại trong TTL tự khôi phục ghế; quá hạn tự giải phóng ghế treo.
-4. **gRPC Internal Check:** Gọi `InternalRoomBridge` sang `Business/Payment` xác minh `Entitlement` còn hạn trước khi mở khóa Máy tính ảo.
-5. **Room Text Chat:** Broadcast tin nhắn trong phạm vi phòng đang tham gia.
+## 1. Cấu trúc Package (`services/game-go`)
 
-## 2. Chạy Local Development
+| Package | Vai trò kỹ thuật |
+| :--- | :--- |
+| `cmd/server` | Entrypoint khởi chạy HTTP/WS server `:4000` và xử lý Graceful Shutdown (`SIGINT`/`SIGTERM`). |
+| `internal/config` | Quản lý cấu hình môi trường, khóa bảo mật `JWT_SECRET` ở `production`. |
+| `internal/auth` | Xác thực chữ ký JWT `HS256` từ query `?token=` hoặc header `Authorization: Bearer`. |
+| `internal/contracts` | Structs giao thức WebSocket và bộ kiểm tra nghiêm ngặt `Layout JSON Schema v1`. |
+| `internal/room` | Nạp mặt bằng mẫu 12 máy, quản lý đa phòng `RoomManager`, khóa trần `100 CCU` & kẹp biên di chuyển. |
+| `internal/ws` | WebSocket Hub (`readPump`/`writePump`), vòng lặp `STATE_TICK` `20Hz` (marshal 1 lần/phòng/tick). |
+| `internal/httpapi` | Định tuyến `/health`, `/rooms/stats`, `/rooms/{cafeId}/stats` và `/ws`. |
+
+## 2. Chạy Local Development & Kiểm thử
+
 ```powershell
-# Đảm bảo đã bật Redis qua `docker compose up -d` ở thư mục gốc
 cd services/game-go
+
+# Chạy toàn bộ Unit Test & WebSocket Integration Test
+go test -v ./...
+
+# Khởi chạy Game Service tại cổng :4000
 go run ./cmd/server
 ```
 
-## 3. Đầu việc ưu tiên (Sprint 1 – Sprint 2)
-- [ ] Cài đặt middleware xác thực chữ ký `JWT_SECRET` (HS256) khi client mở kết nối `/ws`.
-- [ ] Đọc cấu trúc ghế từ `../../packages/contracts/layout/default-cafe-layout.json`.
-- [ ] Cài đặt WebSocket Hub (`JOIN_ROOM`, `LEAVE_ROOM`, `MOVE`, `OCCUPY_SEAT`, `ROOM_CHAT`).
+## 3. Hướng dẫn Tích hợp nhanh cho Nhóm (M2 -> M3)
+
+### Dành cho Module 2 (Lê Hoàng Anh – Cảnh 3D Three.js/R3F)
+Import hook `useGameRoomSync` từ `@/modules/mod1-multiplayer-chat` để lấy danh sách người chơi khác và gửi tọa độ nhân vật (đã tự động throttle `<= 15Hz`):
+
+```tsx
+import { useGameRoomSync } from '@/modules/mod1-multiplayer-chat';
+
+const { selfPlayer, remotePlayers, sendMove } = useGameRoomSync();
+// Khi nhân vật di chuyển bằng WASD / Joystick:
+// sendMove(nextX, 0, nextZ, nextRotY);
+```
+
+### Dành cho Module 3 (Lê Lý Phúc An – Trang Khám phá tiệm Net)
+Gọi hàm lấy sĩ số người chơi online thời gian thực của các tiệm qua API Gateway (`/api/game/rooms/stats`):
+
+```tsx
+import { fetchAllGameRoomsStats } from '@/modules/mod1-multiplayer-chat';
+
+const stats = await fetchAllGameRoomsStats();
+// stats.rooms -> [{ cafeId, onlinePlayers, maxCapacity: 100, totalSeats, occupiedSeats }]
+```
+
+## 4. Trạng thái Tiến độ theo Milestone
+
+- [x] **M1 (`KAN-11`):** Chốt kiến trúc, hợp đồng WS/REST/gRPC/Kafka & bộ kiểm tra `Layout JSON Schema v1`.
+- [x] **M2 (`KAN-17`):** Xác thực JWT `HS256` trên `/ws`, nạp Layout mẫu, quản lý phòng `100 CCU` (`ROOM_FULL`), đồng bộ `STATE_TICK` `20Hz`, API `/rooms/stats` & Client WS Sync SDK + UI.
+- [ ] **M3:** Khóa ghế độc quyền Redis (`SET NX EX`), Chat phòng (`ROOM_CHAT`), Reconnect giữ ghế `30s`, gRPC `VerifyVirtualPcEntitlement` & Go Bot `100 CCU`.
